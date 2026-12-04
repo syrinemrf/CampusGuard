@@ -100,7 +100,7 @@ class StreamStatus:
         latency = {'samples': len(lat), 'p50_ms': live.percentile(lat, .5), 'p95_ms': live.percentile(lat, .95),
                    'max_ms': max(lat) if lat else None, 'under_1s_pct': round(100 * sum(1 for x in lat if x < 1000) / len(lat), 1) if lat else None}
         return {'chain': chain, 'latency': latency, 'metrics': metrics,
-                'kafka_mode': chain[1]['status'] == 'ok'}
+                'kafka_mode': chain[1]['status'] == 'ok' and chain[0]['status'] == 'ok'}
 
 
 def to_json(data):

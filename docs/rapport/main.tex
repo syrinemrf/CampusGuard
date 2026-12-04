@@ -1,0 +1,774 @@
+\documentclass[12pt,a4paper]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.4cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\usepackage{booktabs,tabularx,array,multirow}
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amsmath}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\usepackage{fancyhdr}
+
+\definecolor{cyan}{HTML}{0AA9A0}
+\definecolor{uv}{HTML}{6A4CF0}
+\definecolor{ink}{HTML}{0D1730}
+\definecolor{mut}{HTML}{5D6B85}
+\definecolor{soft}{HTML}{F3F6FB}
+\definecolor{crit}{HTML}{E0344F}
+
+\captionsetup{font=small,labelfont=sc,labelsep=endash}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\pagestyle{plain}
+\newcommand{\code}[1]{\texttt{\small #1}}
+
+\begin{document}
+
+% ------------------------------------------------------------------ page de garde
+\begin{titlepage}
+\centering
+\includegraphics[width=1.7cm]{figures/armoiries.png}\\[2pt]
+{\small République Tunisienne\\
+Ministère de l'Enseignement Supérieur et de la Recherche Scientifique\\
+Ecole Supérieure Privée des Technologies de l'Information et de Management de Nabeul}\\[0.8cm]
+\includegraphics[width=6.2cm]{figures/logo_itbs.png}\\[1.2cm]
+{\itshape Rapport de}\\[4pt]
+{\large\bfseries Mini-projet Big Data : monitoring et analyse de logs}\\[2pt]
+{\bfseries\itshape Réalisé par}\\[4pt]
+{\Large\scshape Syrine Maaref}\\[0.7cm]
+\rule{0.55\textwidth}{0.8pt}\\[0.35cm]
+{\huge\scshape CampusGuard Sentinel}\\[8pt]
+{\large Détecter et contrer les attaques sur l'authentification\\[2pt] avec la stack ELK}\\[0.3cm]
+\rule{0.55\textwidth}{0.8pt}\\[0.9cm]
+{\bfseries Encadrant Académique :}\ \ Mr Najeh Issaoui\\[2.2cm]
+{\bfseries Année Universitaire 2026-2027}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+
+\chapter*{Liste des acronymes}
+\addcontentsline{toc}{chapter}{Liste des acronymes}
+\begin{tabular}{@{}p{2.6cm}l@{}}
+API & Application Programming Interface \\
+CSRF & Cross-Site Request Forgery \\
+CSV & Comma-Separated Values \\
+DSL & Domain Specific Language (langage de requête d'Elasticsearch) \\
+ECS & Elastic Common Schema \\
+ELK & Elasticsearch, Logstash, Kibana \\
+GA & Grouping Accuracy \\
+GeoIP & Géolocalisation d'une adresse IP \\
+JSON & JavaScript Object Notation \\
+MTTR & Mean Time To Resolve (temps moyen de résolution) \\
+NLP & Natural Language Processing \\
+PAM & Pluggable Authentication Modules \\
+RSSI & Responsable de la Sécurité des Systèmes d'Information \\
+SIEM & Security Information and Event Management \\
+SOAR & Security Orchestration, Automation and Response \\
+SOC & Security Operations Center \\
+SSH & Secure Shell \\
+TF-IDF & Term Frequency -- Inverse Document Frequency \\
+TTL & Time To Live (durée de vie d'une clé) \\
+UTC & Coordinated Universal Time \\
+\end{tabular}
+
+\listoffigures
+\addcontentsline{toc}{chapter}{Table des figures}
+\listoftables
+\addcontentsline{toc}{chapter}{Liste des tableaux}
+
+\clearpage
+\pagenumbering{arabic}
+
+% ------------------------------------------------------------------ introduction
+\chapter*{Introduction générale}
+\addcontentsline{toc}{chapter}{Introduction générale}
+
+Un campus universitaire expose chaque jour des dizaines de services à l'authentification : serveurs SSH des
+laboratoires, plateformes pédagogiques, messagerie, VPN. Ces points d'entrée sont sondés en permanence par des
+robots qui essaient des milliers de couples identifiant / mot de passe. Les journaux de ces services contiennent
+toute l'histoire de ces tentatives, mais ils sont dispersés, volumineux et difficiles à lire tels quels. Sans outil,
+une attaque lente, qui n'essaie qu'un ou deux mots de passe par passage, passe inaperçue au milieu du bruit.
+
+Le mini-projet demande de construire une application de monitoring et d'analyse de logs autour de la stack ELK, d'une
+base NoSQL et d'une interface web. Parmi les scénarios proposés, nous avons choisi le scénario C, \emph{Sécurité et
+authentification}. Le résultat, \textbf{CampusGuard Sentinel}, est un petit SIEM explicable pensé pour un analyste
+SOC : il collecte et normalise les journaux, permet de les explorer, lève des alertes, répond de façon réversible
+(blocage temporaire d'une adresse) et suit l'activité en temps réel.
+
+Deux choix ont guidé le travail. Le premier est d'utiliser des \textbf{données réelles} chaque fois que possible :
+au-delà des données synthétiques nécessaires aux tests, le système est alimenté par le journal \code{sshd} d'un vrai
+serveur exposé sur Internet, publié par le projet Loghub. Le second est que chaque fonction doit \textbf{servir à
+décider} : chaque indicateur affiché répond à une question que se pose un analyste, et chaque méthode retenue
+(règles, apprentissage automatique) l'a été après une comparaison mesurée.
+
+Le rapport suit le chemin d'un événement dans le système. Le chapitre~\ref{ch:contexte} présente le besoin et les
+choix technologiques. Le chapitre~\ref{ch:archi} décrit l'architecture et la chaîne de données, en lot et en continu.
+Le chapitre~\ref{ch:ui} présente l'application et les tableaux de bord. Le chapitre~\ref{ch:alertes} traite de la
+détection, des alertes et de la réponse. Le chapitre~\ref{ch:ml} présente les expériences d'apprentissage
+automatique et la méthode finalement intégrée. Le chapitre~\ref{ch:qualite} couvre les tests, la sécurité et
+l'organisation du projet.
+
+% ------------------------------------------------------------------ chapitre 1
+\chapter{Contexte, besoins et choix technologiques}\label{ch:contexte}
+
+\section*{Introduction}
+Ce chapitre fixe le cadre : à qui sert l'application, ce qu'elle doit faire, sur quelles données elle travaille et
+pourquoi chaque brique technique a été retenue.
+
+\section{Problématique}
+Une équipe de sécurité de campus doit répondre rapidement à quatre questions : \emph{qui essaie d'entrer, d'où,
+avec quel succès, et que faut-il faire maintenant ?} Les réponses existent dans les journaux, mais trois obstacles
+empêchent de les obtenir :
+\begin{itemize}
+  \item les formats sont hétérogènes (lignes syslog, CSV de pare-feu, JSON d'application) ;
+  \item le volume interdit la lecture manuelle, et les attaques se cachent dans le bruit ;
+  \item les règles simples (« 5 échecs en 5 minutes ») sont faciles à contourner par un attaquant patient.
+\end{itemize}
+
+\section{Utilisateurs et rôles}
+Trois profils utilisent l'application, chacun avec des droits distincts, contrôlés côté serveur :
+\begin{itemize}
+  \item l'\textbf{administrateur} gère les règles de détection, lève les blocages et voit tout ;
+  \item l'\textbf{analyste SOC} importe des journaux, cherche, prend en compte et résout les alertes ;
+  \item l'\textbf{auditeur} consulte en lecture seule et télécharge le rapport mensuel de conformité.
+\end{itemize}
+
+\section{Données utilisées}
+\begin{description}[style=nextline,leftmargin=0.6cm]
+  \item[Journal sshd réel (Loghub OpenSSH)] 2\,000 lignes du serveur \emph{LabSZ}, enregistrées sur un peu plus de
+  quatre heures \cite{loghub}. On y trouve 29 adresses qui attaquent réellement le serveur (comptes inexistants,
+  mots de passe refusés, sondages) et une seule session légitime. Les auteurs de Loghub fournissent aussi le type
+  de chaque ligne, ce qui sert de vérité terrain pour les expériences.
+  \item[Données synthétiques] un générateur à graine fixe produit des journaux d'authentification et de pare-feu, un
+  simulateur rejoue des scénarios d'attaque (force brute, credential stuffing, injection SQL, élévation de privilèges),
+  et un troisième script simule le trafic légitime d'un campus (90 utilisateurs, fautes de frappe, mots de passe oubliés).
+  \item[Connexions à l'application elle-même] chaque tentative de connexion à Sentinel est envoyée à Logstash :
+  l'application se surveille et peut se protéger.
+\end{description}
+
+\paragraph{Pseudonymisation.} Les adresses du journal réel ne sont pas publiées telles quelles : les deux premiers
+octets sont conservés et les deux derniers remplacés par une empreinte stable. Le pays et l'opérateur restent donc
+justes pour la géolocalisation, alors que la machine précise n'est plus identifiable. Les comptes qui se sont
+réellement connectés sont renommés ; les mots essayés par les attaquants (\code{root}, \code{admin}, \code{oracle})
+sont conservés, car ce ne sont pas des personnes.
+
+\section{Choix technologiques}
+Le tableau~\ref{tab:choix} résume les briques retenues et la raison de chaque choix.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Briques techniques et justification}\label{tab:choix}
+\begin{tabularx}{\textwidth}{@{}p{3.1cm}X@{}}
+\toprule
+\textbf{Brique} & \textbf{Rôle et raison du choix} \\
+\midrule
+Elasticsearch 8.19 & Indexation et recherche plein texte, agrégations rapides (comptes par IP, par heure, par
+pays). Mapping strict proche d'ECS : un champ inattendu ne casse pas l'index. \\
+Logstash & Normalisation et contrôle de chaque source avant indexation, géolocalisation, rejet tracé des lignes
+invalides. Quatre pipelines indépendants : une source défaillante n'arrête pas les autres. \\
+Kibana & Analyse exploratoire, filtres croisés et carte. Les tableaux de bord sont générés par code et exportés,
+donc réimportables sur une autre machine. \\
+MongoDB 7 & Données de l'application dont la structure varie : comptes, règles, alertes avec leur historique et
+leurs commentaires, journal d'audit, préférences. Un document par alerte évite les jointures. \\
+Redis 7 & Sessions, cache des tableaux de bord, limitation de débit, liste des IP bloquées avec durée de vie, et
+canal Pub/Sub du temps réel. Une seule brique légère pour tout ce qui est éphémère. \\
+Flask 3 & Interface web, API REST documentée et WebSocket. Léger, explicite, adapté à un service de cette taille. \\
+Kafka 3.9 + Filebeat & Collecte continue d'un journal comme sur un vrai serveur ; Kafka sert de tampon : si
+Logstash s'arrête, les lignes attendent et rien n'est perdu. Lancés dans un profil Docker séparé, pour ne consommer
+leur mémoire que lorsqu'on en a besoin. \\
+Docker Compose & Toute la plateforme démarre par une commande, sur une seule machine Windows, avec des limites de
+mémoire par service. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Ce qui n'a pas été retenu.} Les tâches d'apprentissage automatique intégrées à Elasticsearch demandent
+une licence Platinum ou un essai de 30 jours : la détection d'anomalies est donc réalisée dans l'application.
+Celery a été écarté au profit d'un worker simple (une boucle, un verrou Redis), car un seul traitement périodique ne
+justifiait pas un broker supplémentaire.
+
+\section*{Conclusion}
+Le besoin est celui d'un SOC de petite taille : voir vite, comprendre, agir sans risque. La suite montre comment
+l'architecture répond à chacun de ces trois verbes.
+
+% ------------------------------------------------------------------ chapitre 2
+\chapter{Architecture et chaîne de données}\label{ch:archi}
+
+\section*{Introduction}
+Ce chapitre décrit l'architecture d'ensemble, puis le parcours d'un événement : import d'un fichier, flux continu,
+normalisation et stockage.
+
+\section{Vue d'ensemble}
+La figure~\ref{fig:archi} présente les six couches de la plateforme. Toutes les données passent par Logstash avant
+d'être indexées ; l'application ne lit jamais les fichiers bruts.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\footnotesize, x=1cm, y=1cm,
+  box/.style={draw=cyan, fill=cyan!7, rounded corners=2pt, align=center, minimum width=3.3cm, minimum height=0.95cm, text=ink},
+  db/.style={draw=uv, fill=uv!7, rounded corners=2pt, align=center, minimum width=3.3cm, minimum height=0.95cm, text=ink},
+  lane/.style={fill=soft, rounded corners=3pt},
+  lab/.style={font=\sffamily\bfseries\scriptsize, text=mut, anchor=west, align=left},
+  arr/.style={-{Stealth[length=2mm]}, mut, thick},
+  al/.style={font=\sffamily\scriptsize, text=mut}]
+  \foreach \y/\t in {0/Sources, -1.9/Collecte, -3.8/Traitement\\(Logstash), -5.7/Stockage, -7.6/Services, -9.5/Restitution}{
+    \fill[lane] (-0.3,\y+0.8) rectangle (15.3,\y-0.8);
+    \node[lab] at (-0.2,\y) {\t};}
+  \node[box] (s1) at (3.9,0) {Journal sshd réel\\(Loghub, rejoué)};
+  \node[box] (s2) at (8.3,0) {Fichiers importés\\CSV · JSON · TXT};
+  \node[box] (s3) at (12.9,0) {Simulateur, connexions\\à l'application};
+  \node[box] (fb) at (3.9,-1.9) {Filebeat\\lecture continue};
+  \node[db]  (kf) at (8.3,-1.9) {Kafka\\topic \texttt{logs.auth}};
+  \node[box] (p1) at (3.9,-3.8) {Pipeline \emph{stream}\\grok · classement sshd};
+  \node[box] (p2) at (10.6,-3.8) {Pipelines \emph{upload, csv, json}\\validation · GeoIP · rejets};
+  \node[db]  (es) at (3.9,-5.7) {Elasticsearch\\\texttt{logs-*} · alertes};
+  \node[db]  (rd) at (8.3,-5.7) {Redis\\Pub/Sub · blocages};
+  \node[db]  (mg) at (12.9,-5.7) {MongoDB\\règles · alertes · audit};
+  \node[box] (web) at (6.1,-7.6) {Application Flask\\web · API · WebSocket};
+  \node[box] (wk) at (11.6,-7.6) {Worker d'alertes\\règles · séquences};
+  \node[box] (kb) at (3.9,-9.5) {Kibana\\4 tableaux de bord};
+  \node[box] (u)  at (8.3,-9.5) {Analyste SOC\\navigateur};
+  \node[box] (nt) at (12.9,-9.5) {E-mail · webhook};
+  \draw[arr] (s1) -- (fb);
+  \draw[arr] (fb) -- (kf);
+  \draw[arr] (kf.south) -- (p1.north east);
+  \draw[arr, dashed] (s1.west) -- ++(-0.45,0) |- node[pos=0.25, right, al]{TCP} (p1.west);
+  \draw[arr] (s2.south) .. controls (8.3,-1) and (11.8,-1.2) .. (p2.north);
+  \draw[arr] (s3.south) -- (p2.north east);
+  \draw[arr] (p1) -- (es);
+  \draw[arr] (p2.south) -- (es.north east);
+  \draw[arr] (p1.south east) -- node[pos=0.55, above, sloped, al]{après indexation} (rd.north);
+  \draw[arr] (es.south) -- (web.north west);
+  \draw[arr] (es.south east) -- (wk.north west);
+  \draw[arr] (rd.south) -- (web.north east);
+  \draw[arr] (wk.north) -- (mg.south);
+  \draw[arr] (web.south) -- (u.north);
+  \draw[arr] (wk.south) -- (nt.north);
+  \draw[arr] (es.south west) .. controls (2.5,-7.6) .. (kb.north);
+  \draw[arr] (kb) -- (u);
+\end{tikzpicture}
+\caption{Architecture de CampusGuard Sentinel}\label{fig:archi}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Sources} : journal \code{sshd} réel rejoué au rythme d'origine (accéléré), fichiers importés par
+  l'interface, simulateur d'attaques et connexions à l'application elle-même.
+  \item \textbf{Collecte} : Filebeat lit le journal ligne par ligne et le publie dans Kafka. Sans Kafka, les mêmes
+  lignes arrivent par un port TCP : la chaîne reste démontrable sur une machine modeste.
+  \item \textbf{Traitement} : Logstash découpe chaque ligne, la classe (compte inexistant, mot de passe refusé,
+  connexion acceptée, coupure avant authentification…), géolocalise l'adresse et rejette ce qui ne respecte pas le
+  format dans un fichier dédié.
+  \item \textbf{Stockage} : Elasticsearch pour les événements et une copie des alertes ; MongoDB pour l'état de
+  l'application ; Redis pour l'éphémère.
+  \item \textbf{Services} : l'application Flask (interface, API, WebSocket) et le worker d'alertes, deux processus
+  séparés : une analyse longue ne ralentit jamais l'interface.
+  \item \textbf{Restitution} : l'application pour agir, Kibana pour analyser, e-mail et webhook pour prévenir.
+\end{itemize}
+
+\section{Import de fichiers}
+L'analyste dépose un fichier CSV, JSON ou TXT. L'application vérifie l'extension, le type réel, la taille et
+l'encodage, affiche un aperçu des dix premières lignes avec les erreurs repérées, puis attend une confirmation. Le
+fichier validé est déposé dans un dossier surveillé par Logstash. Le statut affiché (\emph{reçu, validé, indexé,
+partiellement indexé, rejeté}) n'est pas déclaré : il est \textbf{mesuré} en comptant dans Elasticsearch les
+documents portant l'identifiant de l'import.
+
+\section{Flux continu}
+Le script de rejeu écrit les lignes du journal réel avec l'heure actuelle, exactement comme \code{sshd} le ferait dans
+\code{/var/log/auth.log}. La suite est celle d'un serveur réel : Filebeat, Kafka, Logstash, Elasticsearch. Une fois
+la ligne indexée, Logstash la publie sur un canal Redis ; chaque processus web abonné la pousse aux navigateurs
+ouverts par WebSocket. L'ordre a son importance : ce qui s'affiche en direct est déjà cherchable.
+
+\paragraph{Une tentative, un échec.} Une seule tentative SSH produit plusieurs lignes (\emph{Invalid user},
+\emph{pam\_unix authentication failure}, \emph{Failed password}). Si chacune comptait comme un échec, une attaque
+paraîtrait trois fois plus intense. Seule la ligne \emph{Failed password} est donc marquée comme échec ; les autres
+sont typées mais neutres. Ce classement a été vérifié ligne à ligne sur les 2\,000 lignes réelles.
+
+\section{Normalisation}
+Tous les événements partagent les mêmes champs, inspirés d'ECS : \code{@timestamp} en UTC, \code{source.ip},
+\code{user.name}, \code{event.action}, \code{event.outcome}, \code{log.level}, \code{service.name} et
+\code{source.geo.*}. Le mapping est strict (\code{dynamic: false}) : un champ imprévu reste lisible dans le document
+mais n'est pas indexé, ce qui protège l'index contre les erreurs de type. Une heure sans fuseau est supposée UTC et
+signalée.
+
+\section*{Conclusion}
+La même normalisation s'applique à toutes les sources, en lot comme en continu. Les tableaux de bord et la détection
+peuvent donc raisonner sur des champs stables, quelle que soit l'origine de l'événement.
+
+% ------------------------------------------------------------------ chapitre 3
+\chapter{Application web et tableaux de bord}\label{ch:ui}
+
+\section*{Introduction}
+Deux outils de visualisation coexistent, avec des rôles distincts. L'application répond à la question \emph{que
+faut-il faire maintenant ?} ; Kibana répond à \emph{comment comprendre ce qui s'est passé ?}. Aucun graphique n'est
+répété de l'un à l'autre. Les captures de ce chapitre ont été prises sur la plateforme en fonctionnement, après une
+journée de tests et d'attaques simulées.
+
+\section{Centre de pilotage}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/app_accueil.jpg}
+\caption{Centre de pilotage : synthèse de l'indexation, indicateurs d'authentification et alertes}\label{fig:accueil}
+\end{figure}
+
+La page d'accueil (figure~\ref{fig:accueil}) se lit de haut en bas :
+\begin{itemize}
+  \item \textbf{synthèse de l'indexation} : nombre de logs, volume du jour, erreurs, fichiers importés, courbe du
+  volume indexé et répartition par niveau ;
+  \item \textbf{indicateurs d'authentification} comparés à la période précédente de même durée (24 h, 7 j, 30 j ou
+  90 j) : échecs, taux de réussite, IP en échec, comptes visés. Une hausse de 328 \% des échecs se voit sans lire de chiffre ;
+  \item \textbf{alertes à traiter}, triées par gravité, et \textbf{IP à examiner en priorité} : beaucoup de comptes
+  visés par une même adresse signale du credential stuffing, beaucoup d'échecs sur un seul compte de la force brute.
+  Chaque IP mène à l'explorateur déjà filtré ;
+  \item \textbf{origine des échecs} par pays et \textbf{détections comportementales} : les IP dont la suite d'actions
+  ne ressemble à aucun usage normal, avec l'explication (chapitre~\ref{ch:ml}).
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/app_sante.jpg}
+\caption{Santé mesurée de la plateforme : services, pipelines Logstash, fraîcheur des sources, lignes rejetées}\label{fig:sante}
+\end{figure}
+
+Le bas de la page (figure~\ref{fig:sante}) montre la \textbf{santé mesurée} : état de chaque service, événements reçus
+et écrits par chaque pipeline Logstash, âge du dernier événement de chaque source et lignes rejetées. Un pipeline qui
+reçoit sans écrire, ou une source muette depuis des heures, se voit immédiatement. Chaque utilisateur peut masquer les
+blocs dont il n'a pas besoin ; ses choix et sa période sont conservés.
+
+\section{Explorateur de logs}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/app_explorateur.jpg}
+\caption{Explorateur : filtres, requête avancée et résultats}\label{fig:explorateur}
+\end{figure}
+
+L'explorateur (figure~\ref{fig:explorateur}) combine des filtres (dates, niveau, service, résultat, IP ou plage CIDR,
+utilisateur, texte libre) et une \textbf{requête avancée} écrite par l'analyste, en syntaxe Lucene ou en Query DSL
+d'Elasticsearch. La requête avancée passe par une liste blanche : les scripts, les jointures implicites et les
+requêtes trop profondes sont refusés, et la requête réellement exécutée est affichée. Chaque événement s'ouvre dans
+une fenêtre de détail et les résultats s'exportent en CSV.
+
+\section{Tableaux de bord Kibana}
+Quatre tableaux de bord thématiques, en format paysage et lisibles sur un seul écran, sont générés par un script et
+vérifiés champ par champ contre le mapping d'Elasticsearch. Ils sont intégrés à l'application et exportés en NDJSON.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Les quatre tableaux de bord Kibana}\label{tab:kibana}
+\begin{tabularx}{\textwidth}{@{}p{3.4cm}X@{}}
+\toprule
+\textbf{Tableau de bord} & \textbf{Question à laquelle il répond et contenu} \\
+\midrule
+Vue d'ensemble & \emph{Comment évolue l'activité ?} Connexions réussies et échouées dans le temps, répartition des
+résultats, événements par niveau, volume par source. \\
+Menaces sur l'authentification & \emph{Quand, qui, d'où ?} Carte de chaleur heure × jour des échecs (heure de
+Tunis, calculée à la volée sans réindexer), part des échecs dans le temps, IP et comptes les plus visés, pays,
+services attaqués. \\
+Alertes & \emph{Que détecte le worker ?} Alertes par gravité et dans le temps, règles les plus déclenchées, cibles,
+blocages. \\
+Attaques SSH en direct & \emph{Que se passe-t-il sur SSH ?} Carte des origines des échecs (taille et couleur selon
+le nombre), actions sshd dans le temps, attaquants les plus actifs avec leur pays, séquences inhabituelles
+détectées. Rafraîchi toutes les dix secondes. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\newcommand{\kibanafig}[2]{\IfFileExists{figures/#1.png}{%
+\begin{figure}[htbp]\centering\includegraphics[width=\textwidth]{figures/#1.png}\caption{#2}\end{figure}}{}}
+\kibanafig{kibana_overview}{Kibana -- vue d'ensemble de l'activité}
+\kibanafig{kibana_threats}{Kibana -- menaces sur l'authentification : carte de chaleur, part des échecs, IP et comptes visés}
+\kibanafig{kibana_alerts}{Kibana -- alertes par gravité, règles et cibles}
+\kibanafig{kibana_live}{Kibana -- attaques SSH en direct : carte des origines et séquences inhabituelles}
+
+La carte de chaleur répond à une question concrète : une tache la nuit ou le week-end, quand le personnel ne
+travaille pas, signale une attaque automatisée. La part des échecs (aire à 100 \%) révèle une campagne même lorsque le
+volume total ne bouge pas.
+
+\section{Temps réel et chaîne d'acquisition}
+La page \emph{Flux en direct} affiche les lignes au moment où elles sont indexées, comme un \code{tail -f}
+filtrable : niveau, source, texte, pause sans perte (les lignes attendent), tampon des 500 dernières lignes,
+couleurs par niveau et reconnexion automatique avec un délai croissant. Au-dessus, des indicateurs se mettent à jour
+chaque seconde : logs par seconde, erreurs par minute, \textbf{latence de bout en bout} (médiane et 95\textsuperscript{e} centile,
+mesurée entre l'écriture de la ligne et sa réception par le serveur), requêtes en cours et utilisateurs connectés.
+Une alerte levée par le worker apparaît aussitôt à l'écran.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/app_sources.jpg}
+\caption{Sources et chaîne temps réel : l'état de chaque maillon est interrogé séparément}\label{fig:sources}
+\end{figure}
+
+La page \emph{Sources et chaîne} (figure~\ref{fig:sources}) répond à la question que l'on se pose quand l'écran reste
+vide : \emph{où la chaîne casse-t-elle ?} Filebeat, Kafka, Logstash, Elasticsearch et Redis sont interrogés un par
+un ; le premier maillon qui n'est pas vert indique où chercher. Sur la capture, Filebeat n'est pas lancé : la chaîne
+passe alors par l'entrée TCP de Logstash.
+
+\section*{Conclusion}
+L'application est faite pour agir, Kibana pour comprendre. Le temps réel relie les deux : ce qui arrive est visible
+à la seconde, déjà indexé, et cherchable dans les deux outils.
+
+% ------------------------------------------------------------------ chapitre 4
+\chapter{Détection, alertes et réponse}\label{ch:alertes}
+
+\section*{Introduction}
+Voir une attaque ne suffit pas : il faut être prévenu, savoir qui s'en occupe et pouvoir la contenir. Ce chapitre
+décrit les règles, le cycle de vie d'une alerte et la réponse automatique.
+
+\section{Règles de détection}
+Les règles sont stockées dans MongoDB et modifiables depuis l'interface. Chacune associe une requête Elasticsearch,
+une fenêtre de temps, un regroupement (par IP ou par compte), un seuil, une gravité et des actions. Cinq types de
+condition existent : seuil, nombre de valeurs distinctes, motif (expression régulière), absence de logs et séquence
+d'événements. Avant d'activer une règle, l'administrateur peut la \textbf{tester} : l'éditeur montre les groupes qui
+la déclencheraient sur les données actuelles et la requête exacte envoyée.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Règles livrées pour le scénario C}\label{tab:regles}
+\begin{tabularx}{\textwidth}{@{}Xp{3.3cm}p{1.6cm}p{2.3cm}@{}}
+\toprule
+\textbf{Règle} & \textbf{Condition} & \textbf{Gravité} & \textbf{Réponse} \\
+\midrule
+Force brute & 5 échecs en 5 min, par IP & haute & e-mail, webhook, blocage \\
+Credential stuffing & 5 comptes distincts en 15 min, par IP & haute & e-mail, webhook, blocage \\
+Connexion depuis un pays non autorisé & 1 succès hors TN et FR & critique & e-mail, webhook \\
+Connexion hors horaires (20 h -- 7 h) & 1 succès, heure de Tunis & moyenne & e-mail \\
+Élévation de privilèges & 1 événement (sudo, rôle) & haute & e-mail, webhook \\
+Injection SQL & motif dans une requête & critique & e-mail, webhook, blocage \\
+Pic d'erreurs & plus de 100 erreurs en 1 h & moyenne & e-mail \\
+Séquence SSH inhabituelle & 2 transitions jamais vues & moyenne & e-mail \\
+Silence & aucun log d'authentification en 1 h & moyenne & e-mail (désactivée par défaut) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/app_regles.jpg}
+\caption{Règles de détection : condition, gravité, actions et dernière évaluation}\label{fig:regles}
+\end{figure}
+
+\section{Worker et anti-bruit}
+Le worker évalue les règles actives toutes les 30 secondes. Un verrou Redis garantit qu'un seul exemplaire travaille
+; un battement de cœur permet à l'interface d'afficher s'il est actif ; l'erreur d'une règle est enregistrée sans
+bloquer les autres. Deux mécanismes évitent de noyer l'analyste :
+\begin{itemize}
+  \item \textbf{une attaque, une alerte} : tant qu'une alerte est ouverte pour une règle et une cible, les nouvelles
+  occurrences l'incrémentent au lieu d'en créer une autre, et aucune notification n'est renvoyée ;
+  \item un \textbf{délai de grâce} après résolution, réglable par règle, empêche de ré-alerter immédiatement.
+\end{itemize}
+
+\section{Cycle de vie d'une alerte}
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[font=\sffamily\small,
+  st/.style={draw=cyan, fill=cyan!8, rounded corners=8pt, minimum width=2.9cm, minimum height=0.9cm, align=center, text=ink},
+  arr/.style={-{Stealth[length=2mm]}, mut, thick}, l/.style={font=\sffamily\scriptsize, text=mut, align=center}]
+  \node[st] (o) at (0,0) {Ouverte};
+  \node[st] (a) at (5.5,0) {Prise en compte};
+  \node[st] (r) at (11,0) {Résolue};
+  \node[st, draw=uv, fill=uv!8] (s) at (0,-3) {En veille};
+  \node[st, draw=crit, fill=crit!7] (e) at (7.2,-3.2) {Escaladée\\N2 puis N3};
+  \draw[arr] (o) -- node[above, l]{un analyste la prend} (a);
+  \draw[arr] (a) -- node[above, l]{note de résolution} (r);
+  \draw[arr] (o.north) to[bend left=18] node[above, l]{résolution directe} (r.north);
+  \draw[arr] ([xshift=-4mm]o.south) -- node[left, l]{mise en veille\\15 min à 24 h} ([xshift=-4mm]s.north);
+  \draw[arr] ([xshift=4mm]s.north) -- node[right, l, pos=0.3]{réveil auto} ([xshift=4mm]o.south);
+  \draw[arr] (o.south east) -- node[pos=0.5, above, sloped, l]{sans prise en compte} node[pos=0.5, below, sloped, l]{N2 à 15 min, N3 à 1 h} (e.north west);
+  \draw[arr] (e.north) -- node[right, l]{un analyste la prend} ([xshift=6mm]a.south);
+\end{tikzpicture}
+\caption{Cycle de vie d'une alerte}\label{fig:cycle}
+\end{figure}
+
+Une alerte est \emph{ouverte}, \emph{prise en compte} par un analyste, puis \emph{résolue} avec une note. Le temps
+moyen de résolution (MTTR) est calculé à partir de ces horodatages. Trois mécanismes rendent ce cycle réaliste :
+\begin{itemize}
+  \item \textbf{escalade} : une alerte que personne n'a prise en compte monte au niveau 2 (responsable SOC) après
+  15 minutes, puis au niveau 3 (RSSI) après une heure. À chaque niveau la gravité augmente d'un cran et un e-mail
+  part vers les destinataires du niveau ;
+  \item \textbf{mise en veille} : l'analyste peut suspendre une alerte de 15 minutes à 24 heures, par exemple pendant
+  une maintenance. Elle continue de compter les occurrences, n'escalade pas, et revient seule à son état ;
+  \item \textbf{fil de l'incident} : chaque alerte garde l'historique de ses états et des commentaires horodatés
+  de l'équipe.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/app_alertes.jpg}
+\caption{Alertes actives : escalade, notifications envoyées, IP bloquée et actions}\label{fig:alertes}
+\end{figure}
+
+La figure~\ref{fig:alertes} montre des alertes réelles de la plateforme : la force brute venue de la passerelle Docker
+(les tests de sécurité attaquent volontairement la page de connexion) a été escaladée au niveau 2, notifiée par
+e-mail et par webhook, et l'adresse a été bloquée quinze minutes.
+
+\section{Notifications}
+Les e-mails partent en SMTP vers une boîte de laboratoire (Mailpit) ; ils contiennent le résumé, un graphique des
+événements en pièce jointe et les liens vers l'alerte et l'explorateur. Le webhook s'adapte au format de Slack,
+Discord, Teams ou à un modèle JSON libre. En cas d'échec, l'envoi est retenté deux fois, et chaque tentative est
+enregistrée sur l'alerte.
+
+\section{Réponse automatique limitée}
+Les règles de force brute, de credential stuffing et d'injection SQL peuvent bloquer l'adresse source. Le blocage
+est volontairement \textbf{local et réversible} : l'application répond 403 à cette adresse pendant quinze minutes,
+aucune règle de pare-feu n'est modifiée, certaines adresses ne peuvent jamais être bloquées, et chaque blocage ou
+déblocage est inscrit dans le journal d'audit. Parce que les connexions à l'application sont elles-mêmes
+surveillées, une force brute contre la page de connexion est détectée et bloquée de bout en bout.
+
+\section{Rapport mensuel de conformité}
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/app_rapport.jpg}
+\caption{Rapport de conformité : aperçu des contrôles du mois avant téléchargement du PDF}\label{fig:rapport}
+\end{figure}
+
+Un rapport PDF par mois s'adresse au RSSI et à l'auditeur. Il ne se contente pas de compter : il vérifie
+\textbf{six engagements chiffrés} et donne un verdict pour chacun (\emph{conforme} ou \emph{à corriger}) : part des
+alertes prises en compte en moins de 15 minutes, alertes montées jusqu'au RSSI, alertes encore ouvertes, MTTR,
+traçabilité des actions sensibles et imports en échec. Suivent les authentifications par jour, l'origine des attaques
+(IP, pays, comptes visés), les incidents graves, les blocages et le journal d'audit.
+
+\section*{Conclusion}
+Une alerte n'est utile que si quelqu'un la traite. L'escalade, la veille et le rapport mensuel transforment une
+liste d'alertes en processus suivi, mesuré et auditable.
+
+% ------------------------------------------------------------------ chapitre 5
+\chapter{Apprentissage automatique}\label{ch:ml}
+
+\section*{Introduction}
+Les règles à seuil ont une faiblesse connue : un attaquant qui reste sous le seuil n'est jamais vu. Ce chapitre
+mesure cette faiblesse sur le journal réel, compare plusieurs familles de méthodes et justifie celle qui a été
+intégrée. Une seconde expérience porte sur le regroupement des messages par type.
+
+\section{Ce que montre le journal réel}
+Sur les 29 adresses qui attaquent le serveur LabSZ, \textbf{19 ne dépassent jamais 5 échecs en 5 minutes}. Elles
+essaient un ou deux mots de passe par passage, parfois sur plusieurs fenêtres, ou sondent le serveur sans essayer de
+mot de passe. La règle de force brute, pourtant correcte, en manque donc les deux tiers.
+
+\section{Méthodes comparées}
+La détection d'anomalies sur les logs est un domaine actif. Les travaux récents suivent trois grandes pistes :
+\begin{itemize}
+  \item les \textbf{modèles d'isolement} sur des compteurs, dont Isolation Forest \cite{iforest} est la méthode la plus
+  répandue pour la force brute ;
+  \item les \textbf{modèles de séquence}, qui apprennent l'ordre normal des événements : DeepLog \cite{deeplog},
+  LogBERT \cite{logbert}, puis des approches à base de grands modèles de langage comme LogLLM \cite{logllm} ;
+  \item les \textbf{méthodes par recherche de voisins}, sans entraînement, qui comparent chaque séquence aux séquences
+  normales connues, comme RAPID \cite{rapid}.
+\end{itemize}
+
+Un banc d'essai publié en 2026 rappelle aussi la contrainte de coût : un grand modèle de langage interrogé à
+distance demande près d'une seconde par prédiction, alors qu'une méthode classique bien construite répond en
+fraction de milliseconde et reste compétitive \cite{patel2026}. Pour un worker limité à 192 Mo qui relit les
+événements toutes les 30 secondes, nous avons retenu de chaque piste sa version la plus légère :
+\begin{enumerate}
+  \item \textbf{règles} du worker (base de comparaison) ;
+  \item \textbf{Isolation Forest} sur neuf compteurs par IP et par fenêtre de 5 minutes (échecs, réussites, comptes
+  inexistants, comptes distincts, tentatives sur root, part d'échecs, coupures avant authentification, présence répétée) ;
+  \item \textbf{modèle de transitions} dans l'esprit de DeepLog : chaque événement d'une IP est typé, et l'on apprend
+  sur du trafic normal quelles suites sont habituelles ; une IP est signalée dès que deux suites jamais vues apparaissent ;
+  \item \textbf{plus proche séquence normale}, dans l'esprit de RAPID : la séquence récente de l'IP est comparée aux
+  séquences normales connues ; si la plus proche reste trop loin, l'IP est signalée.
+\end{enumerate}
+
+\section{Protocole}
+Le journal Loghub ne contient presque que des attaques : sans trafic légitime, il serait impossible de compter les
+fausses alertes. Nous y avons ajouté un campus simulé de 92 adresses sur la même plage horaire et au même format :
+connexions normales, fautes de frappe, mots de passe oubliés jusqu'à six fois, et un serveur de sauvegarde qui se
+connecte toutes les deux minutes. Les modèles apprennent sur \textbf{une autre journée} de trafic normal, puis
+surveillent, comme en exploitation. Chaque méthode lit les événements d'une IP un par un, dans l'ordre. Trois
+mesures sont retenues, parce qu'elles comptent pour un SOC : qui est trouvé, à quel moment, et à quel coût.
+
+\section{Résultats}
+\begin{table}[htbp]
+\centering\small
+\caption{Quatre familles de détection sur le journal sshd réel et le campus simulé}\label{tab:ml}
+\begin{tabularx}{\textwidth}{@{}Xccccc@{}}
+\toprule
+\textbf{Méthode} & \textbf{Attaquants} & \textbf{Fausses} & \textbf{Alerte après} & \textbf{Coût par} & \textbf{Modèle} \\
+ & \textbf{trouvés} & \textbf{alertes} & \textbf{(médiane)} & \textbf{événement} & \\
+\midrule
+Règles & 11 / 29 & 4 / 92 & 14 événements & 1,5 µs & 2 seuils \\
+Isolation Forest & 24 / 29 & 35 / 92 & 4 événements & 10 ms & 150 arbres \\
+\textbf{Transitions} & \textbf{25 / 29} & \textbf{1 / 92} & \textbf{2 événements} & \textbf{0,6 µs} & \textbf{13 transitions} \\
+Plus proche séquence & 29 / 29 & 8 / 92 & 1 événement & 0,45 ms & 239 séquences \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\textwidth]{figures/s6_sequences.png}
+\caption{Attaquants trouvés, fausses alertes et précocité des quatre méthodes}\label{fig:seq}
+\end{figure}
+
+\begin{itemize}
+  \item Le \textbf{modèle de transitions} trouve presque autant d'attaquants que la recherche de voisins, avec une
+  seule fausse alerte, au deuxième événement là où les règles attendent le quatorzième, pour un coût négligeable.
+  Son explication se lit directement : « nom d'hôte falsifié suivi de compte inexistant, jamais vu dans le trafic normal ».
+  \item \textbf{Isolation Forest} se dégrade en flux continu : jugé à la fin de chaque fenêtre, il signalait 11
+  utilisateurs légitimes ; jugé à chaque événement, il en signale 35. Les compteurs d'une fenêtre qui commence
+  ressemblent à une anomalie.
+  \item La \textbf{plus proche séquence} trouve tous les attaquants sans aucun apprentissage, mais signale huit
+  utilisateurs légitimes et coûte des centaines de fois plus de calcul. C'est la bonne piste quand on ne dispose
+  d'aucun historique normal.
+  \item La seule fausse alerte des transitions est un utilisateur connecté qui se trompe ensuite deux fois de mot de
+  passe depuis la même adresse. Les quatre attaquants manqués n'ont produit que des suites qu'on observe aussi chez
+  des utilisateurs normaux.
+\end{itemize}
+
+\paragraph{Décision.} La règle \emph{Séquence SSH inhabituelle} (modèle de transitions) est intégrée au worker :
+gravité moyenne, explication en clair, pas de blocage automatique. Les règles à seuil restent la réponse immédiate,
+car leurs alertes sont presque toujours justes. Le modèle livré a été appris sur une journée normale simulée ; une
+commande le complète avec les sessions réelles des adresses de confiance (connexion réussie, jamais alertées).
+Isolation Forest, intégré dans un premier temps, a été retiré du worker : la bibliothèque scikit-learn ne fait plus
+partie de l'image, et le système est plus léger qu'avant l'expérience.
+
+\paragraph{Limite.} Le trafic légitime est simulé et peu varié. Sur un vrai campus, davantage de suites seraient
+habituelles et le modèle devrait être réappris régulièrement. Les chiffres indiquent un ordre de grandeur sur ce jeu
+de données, pas une performance garantie.
+
+\section{Regrouper les messages par type}
+Le second volet répond à une autre demande du sujet : regrouper automatiquement les messages similaires et repérer
+les types nouveaux. « Failed password for root from 183.62.x.x port 4171 » et « Failed password for admin from
+5.188.x.x port 33091 » sont le même type d'événement. Nous avons comparé une représentation par sac de mots
+(TF-IDF) et un modèle de langage compact (MiniLM \cite{minilm}, exécuté localement en ONNX), sur le message brut et sur
+le message \emph{masqué}, où les adresses, ports, nombres et comptes sont remplacés par un jeton. Drain \cite{drain},
+algorithme de référence pour l'analyse de logs, sert de point de comparaison. Le seuil de regroupement est réglé sur
+la première moitié du journal et mesuré sur la seconde, avec les types annotés par Loghub comme vérité terrain.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Regroupement des messages sshd (1\,000 messages de test, 14 types réels)}\label{tab:nlp}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Méthode} & \textbf{GA} & \textbf{NMI} & \textbf{Groupes} & \textbf{Temps} \\
+\midrule
+TF-IDF, message brut & 0,34 & 0,90 & 41 & 0,02 s \\
+TF-IDF, message masqué & 0,69 & 0,97 & 14 & 0,02 s \\
+MiniLM, message brut & 0,34 & 0,92 & 54 & 16 s \\
+MiniLM, message masqué & 0,69 & 0,97 & 13 & 17 s \\
+Drain3 (référence) & 1,00 & 1,00 & 14 & 0,03 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Le masquage compte plus que le modèle} : il double la précision de regroupement des deux représentations.
+  \item \textbf{MiniLM n'apporte rien sur des logs sshd} : les messages sont très codifiés, le vocabulaire réduit ;
+  il coûte des centaines de fois plus de temps et un modèle de 87 Mo. Il serait plus utile sur des messages rédigés
+  librement.
+  \item L'écart restant vient d'un seul cas : la même ligne PAM avec et sans « user=root » forme deux types pour
+  Loghub et un seul pour un regroupement par similarité.
+  \item Pour les \textbf{types nouveaux}, un message déclaré nouveau l'est presque toujours (précision 0,98), mais
+  environ quatre sur dix passent inaperçus parce qu'ils ressemblent à un type connu.
+\end{itemize}
+
+\section*{Conclusion}
+Comparer avant d'intégrer a changé la décision : la méthode la plus citée n'était ni la plus juste ni la plus légère
+dans nos conditions. Le système final détecte plus tôt, se trompe moins et pèse moins lourd qu'au départ.
+
+% ------------------------------------------------------------------ chapitre 6
+\chapter{Qualité, sécurité et conduite du projet}\label{ch:qualite}
+
+\section*{Introduction}
+Ce chapitre décrit comment la plateforme a été vérifiée et comment le projet a été mené.
+
+\section{Tests et intégration continue}
+Chaque fonction est couverte par des tests automatisés qui simulent MongoDB, Redis et Elasticsearch ; ils
+s'exécutent en moins d'une minute et couvrent environ 90 \% du code de l'application. Le filtre Logstash est
+testé à part, ligne à ligne, contre une réimplémentation en Python. Sur GitHub, une intégration continue relance à
+chaque modification l'analyse statique, les tests avec un seuil de couverture, la validation du \code{docker-compose}
+et la construction de l'image. Des scripts de vérification, un par étape du projet, contrôlent ensuite la plateforme
+réelle de bout en bout, et une commande unique enchaîne l'ensemble de la recette.
+
+\section{Tests de sécurité}
+Un script attaque l'application en fonctionnement et contrôle :
+\begin{itemize}
+  \item l'accès : aucune page ni API sans session, droits de l'auditeur et de l'analyste respectés ;
+  \item les sessions : cookies \code{HttpOnly} et \code{SameSite}, identifiant renouvelé à la connexion ;
+  \item les requêtes modifiantes sans jeton CSRF, refusées ;
+  \item les en-têtes : politique de sécurité du contenu sans script en ligne, interdiction de l'intégration en cadre ;
+  \item les injections : opérateurs MongoDB au login, scripts dans la Query DSL, jokers coûteux en Lucene, XSS réfléchi,
+  noms de fichier contenant \code{../}, extensions interdites ;
+  \item la WebSocket ouverte depuis un autre site, refusée ;
+  \item la limitation de débit de l'API et la force brute sur la page de connexion.
+\end{itemize}
+Ce test a révélé un vrai défaut : un opérateur MongoDB envoyé à la place du mot de passe provoquait une erreur
+serveur. Il a été corrigé et un test empêche son retour.
+
+\section{Reprise après incident et charge}
+Un script arrête ou tue des services pendant que la plateforme tourne et mesure le retour à la normale : redémarrage
+de Redis (les sessions sont perdues, l'application et le worker reprennent), worker tué (Docker le relance),
+Elasticsearch arrêté (l'application signale l'indisponibilité sans erreur 500, puis la recherche revient), et Logstash
+arrêté pendant que des lignes arrivent (Kafka les conserve, aucune n'est perdue). Un test de charge simule cent
+analystes simultanés qui ouvrent le tableau de bord, cherchent, consultent les alertes et les événements.
+
+\section{Conduite du projet}
+Le projet a été mené en sept sprints d'une semaine, suivis dans un tableau Kanban Jira, chaque ticket n'étant clos
+qu'avec une preuve. Le code est versionné sur GitHub avec un commit par étape, et les écrans ont d'abord été maquettés
+sur Figma. L'ordre suivi a été : socle Docker et ingestion, import et recherche, tableaux de bord, alertes et
+réponse, temps réel, expériences d'apprentissage automatique, puis recette et livraison.
+
+\section*{Conclusion}
+La plateforme a été éprouvée comme un attaquant et un incident réel l'éprouveraient. Les défauts trouvés ont été
+corrigés avant la livraison.
+
+% ------------------------------------------------------------------ conclusion
+\chapter*{Conclusion et perspectives}
+\addcontentsline{toc}{chapter}{Conclusion et perspectives}
+
+CampusGuard Sentinel répond au scénario C de bout en bout : les journaux sont collectés en lot ou en continu,
+normalisés, cherchables en quelques secondes, et transformés en alertes traitées, escaladées, mesurées et
+auditées. La plateforme surveille aussi sa propre page de connexion et sait se protéger, sans jamais agir hors de son
+périmètre.
+
+L'apport principal tient à deux décisions. Travailler sur un journal réel a révélé ce que les données synthétiques
+cachaient : la plupart des attaquants restent sous les seuils. Comparer les méthodes avant d'en intégrer une a conduit
+à une détection par séquence d'événements, plus précoce et plus juste que les règles et qu'Isolation Forest, et assez
+légère pour tourner dans un worker de 192 Mo.
+
+Ce travail a renforcé nos compétences en ingénierie de données (Logstash, Kafka, Elasticsearch), en développement
+d'applications sécurisées et en évaluation de modèles dans des conditions proches de l'exploitation. Plusieurs
+évolutions sont envisageables :
+\begin{itemize}
+  \item réapprendre le modèle de séquences sur plusieurs semaines de trafic réel du campus, et le combiner avec la
+  recherche de voisins pour les services sans historique ;
+  \item ajouter d'autres sources (VPN, messagerie, pare-feu réel) avec le même schéma de champs ;
+  \item rattacher les alertes à la matrice MITRE ATT\&CK \cite{attack} pour faciliter le partage entre équipes ;
+  \item passer d'un blocage applicatif à une réponse réseau validée par un humain.
+\end{itemize}
+
+% ------------------------------------------------------------------ bibliographie
+\begin{thebibliography}{99}
+\addcontentsline{toc}{chapter}{Bibliographie}
+\bibitem{loghub} J. Zhu, S. He, P. He, J. Liu, M. R. Lyu. \emph{Loghub: A Large Collection of System Log Datasets for
+AI-driven Log Analytics}. IEEE ISSRE, 2023. \url{https://github.com/logpai/loghub}
+\bibitem{deeplog} M. Du, F. Li, G. Zheng, V. Srikumar. \emph{DeepLog: Anomaly Detection and Diagnosis from System Logs
+through Deep Learning}. ACM CCS, 2017.
+\bibitem{logbert} H. Guo, S. Yuan, X. Wu. \emph{LogBERT: Log Anomaly Detection via BERT}. IJCNN, 2021.
+\bibitem{logllm} W. Guan et al. \emph{LogLLM: Log-based Anomaly Detection Using Large Language Models}.
+arXiv:2411.08561, 2024.
+\bibitem{rapid} G. No, Y. Lee, H. Kang, P. Kang. \emph{RAPID: Training-free Retrieval-based Log Anomaly Detection with
+PLM considering Token-level information}. arXiv:2311.05160, 2023.
+\bibitem{patel2026} D. Patel. \emph{LLM-Enhanced Log Anomaly Detection: A Comprehensive Benchmark of Large Language
+Models for Automated System Diagnostics}. arXiv:2604.12218, 2026.
+\bibitem{iforest} F. T. Liu, K. M. Ting, Z.-H. Zhou. \emph{Isolation Forest}. IEEE ICDM, 2008.
+\bibitem{drain} P. He, J. Zhu, Z. Zheng, M. R. Lyu. \emph{Drain: An Online Log Parsing Approach with Fixed Depth
+Tree}. IEEE ICWS, 2017.
+\bibitem{minilm} W. Wang et al. \emph{MiniLM: Deep Self-Attention Distillation for Task-Agnostic Compression of
+Pre-Trained Transformers}. NeurIPS, 2020.
+\bibitem{attack} MITRE. \emph{ATT\&CK T1110 -- Brute Force}. \url{https://attack.mitre.org/techniques/T1110/}
+\bibitem{elastic} Elastic. \emph{Elasticsearch, Logstash et Kibana : documentation 8.x}. \url{https://www.elastic.co/guide/}
+\bibitem{kafka} Apache Software Foundation. \emph{Apache Kafka Documentation}. \url{https://kafka.apache.org/documentation/}
+\bibitem{flask} Pallets. \emph{Flask Documentation}. \url{https://flask.palletsprojects.com/}
+\end{thebibliography}
+
+\end{document}
