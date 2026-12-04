@@ -1,5 +1,9 @@
 # CampusGuard — Sentinel
 
+[![CI](https://github.com/syrinemrf/CampusGuard/actions/workflows/ci.yml/badge.svg)](https://github.com/syrinemrf/CampusGuard/actions/workflows/ci.yml)
+
+**Installer et tout vérifier en une commande :** voir [`INSTALLATION.md`](INSTALLATION.md) (`python scripts/run_all.py --password …`). Recette : [`docs/RECETTE.md`](docs/RECETTE.md).
+
 CampusGuard est un **mini-SIEM/SOAR explicable** conçu pour centraliser, normaliser et explorer des journaux de sécurité dans un environnement académique local. Le projet vise à aider un analyste SOC à rechercher des événements, comprendre une activité suspecte et, à terme, gérer des alertes et des réponses réversibles.
 
 Le dépôt contient le **socle obligatoire complet** (S1 à S3 : infrastructure Docker, ingestion, authentification par rôles, upload CSV/JSON/TXT, recherche, export, API + Swagger, centre de pilotage et dashboard Kibana d’analyse) le **module avancé G — alerting** avec une réponse **SOAR-lite** (S4 : règles, worker séparé, notifications e-mail/webhook, incidents, blocage d’IP local à durée limitée), le **module H — temps réel** (S5 : journal sshd réel rejoué, Filebeat → Kafka → Logstash, WebSocket, live tail, métriques et latence mesurées, escalade, mise en veille, rapport PDF mensuel de conformité) et les **expériences ML/NLP** (S6 : règles vs Isolation Forest, TF-IDF vs MiniLM, Isolation Forest intégré au worker ; tests de charge, de sécurité et de reprise). Tout est validé sur la stack Docker réelle : `verify_core` 8/8, `verify_s2` 18/18, `verify_s3` 13/13 et `verify_s4` 21/21 (13 novembre 2026, preuves dans `docs/evidence/`). État détaillé et honnête : [`PROJECT_STATE.md`](PROJECT_STATE.md). Ce n’est pas une configuration de production.

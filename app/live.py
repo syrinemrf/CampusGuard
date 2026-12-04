@@ -14,7 +14,7 @@ import logging
 import time
 import uuid
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime
 from urllib.parse import urlparse
 
 log = logging.getLogger('sentinel.live')

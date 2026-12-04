@@ -4,7 +4,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 
-from app.services.uploads import UploadService
+
 
 GOOD_CSV = ('timestamp,ip,action,port,level\n'
             '2026-10-30T13:00:00+00:00,203.0.113.50,deny,22,WARNING\n'

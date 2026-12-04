@@ -5,7 +5,6 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from app import live
-from app.alerting import rules as R
 from app.alerting.engine import AlertEngine, AlertError
 from test_s4_alerting import ATTACKER, FakeHTTP, FakeSMTP, bucket, cfg, grouped, rule_store, s4app  # noqa: F401
 

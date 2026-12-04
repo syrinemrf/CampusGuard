@@ -44,7 +44,6 @@ def create_app(config=None, stores=None):
     app.extensions['sentinel_config'] = config
     app.extensions['sentinel_stores'] = stores or build_stores(config)
     app.extensions['sentinel_indexes_ready'] = bool(stores)  # injected fakes manage their own schema
-    st = app.extensions['sentinel_stores']
     app.session_interface = RedisSessionInterface(lambda: app.extensions['sentinel_stores'].redis, config.session_ttl)
 
     from app.services.users import UserStore

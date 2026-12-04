@@ -11,7 +11,6 @@ duplicate). Nothing here is mocked: PASS means the real services did the work.
 Exit code 0 only if every check passes.
 """
 import argparse
-import io
 import json
 import secrets
 import sys

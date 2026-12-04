@@ -184,7 +184,7 @@ def render_pdf(d, author='Sentinel'):
                                     TableStyle)
 
     CYAN, UV, INK, MUT = colors.HexColor('#0aa9a0'), colors.HexColor('#6a4cf0'), colors.HexColor('#0d1730'), colors.HexColor('#5d6b85')
-    OK, KO, LINE, SOFT = colors.HexColor('#16935f'), colors.HexColor('#e0344f'), colors.HexColor('#dfe4ee'), colors.HexColor('#f3f6fb')
+    KO, LINE, SOFT = colors.HexColor('#e0344f'), colors.HexColor('#dfe4ee'), colors.HexColor('#f3f6fb')
     SEV = {'critical': KO, 'high': colors.HexColor('#e0691a'), 'medium': colors.HexColor('#b88300'), 'low': colors.HexColor('#2f6fe0')}
     ss = getSampleStyleSheet()
     body = ParagraphStyle('b', parent=ss['BodyText'], fontName='Helvetica', fontSize=9.5, leading=13, textColor=INK)

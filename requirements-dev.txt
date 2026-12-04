@@ -3,3 +3,5 @@ pytest==9.2.0
 mongomock==4.3.0
 fakeredis==2.31.0
 PyYAML==6.0.2
+pytest-cov==7.0.0
+flake8==7.3.0
