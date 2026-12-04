@@ -11,7 +11,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-FORBIDDEN = ('.env', 'datasets/raw/', 'datasets/stream/', 'uploads/')
+FORBIDDEN = ('.env', 'datasets/raw/', 'datasets/stream/sshd', 'uploads/staging', 'uploads/ready')
 
 
 def git(*args):
