@@ -169,3 +169,26 @@ def test_home_suggests_a_wider_period_when_the_window_is_empty(analyst, stores, 
     stores.es.responses = [empty, FRESH]
     html = analyst.get('/?period=24h').get_data(as_text=True)
     assert 'Aucun événement sur les 24 heures' in html and 'period=30d' in html
+
+
+def test_country_flags_and_names():
+    assert O.flag('CN') == '\U0001F1E8\U0001F1F3' and O.flag('--') == '' and O.flag(None) == ''
+    assert O.country_name('MX') == 'Mexique' and O.country_name('ZZ') == 'ZZ'
+
+
+def test_home_shows_attack_origins_and_behavioural_detections(analyst, stores, http):
+    from datetime import datetime, timezone
+    auth = json_copy(AUTH)
+    auth['aggregations']['cur']['failures']['countries'] = {'buckets': [{'key': 'CN', 'doc_count': 15}, {'key': '--', 'doc_count': 5}]}
+    stores.es.responses = [auth, FRESH]
+    stores.db.alerts.insert_one({'_id': 's1', 'rule_id': 'ml-sequence-ssh', 'group': '52.80.1.2', 'status': 'open', 'severity': 'medium',
+                                 'rule_name': 'Séquence SSH inhabituelle', 'triggered_at': datetime(2026, 12, 4, 22, 0, tzinfo=timezone.utc),
+                                 'message': 'Suite d’événements inhabituelle (source.ip = 52.80.1.2) après 2 événement(s) : « compte inexistant » suivi de « échec PAM »'})
+    html = analyst.get('/?period=24h').get_data(as_text=True)
+    assert 'D’où viennent les échecs' in html and 'Chine' in html and 'w75' in html
+    assert 'Détections comportementales' in html and '52.80.1.2' in html and '« compte inexistant »' in html
+
+
+def json_copy(x):
+    import json
+    return json.loads(json.dumps(x))

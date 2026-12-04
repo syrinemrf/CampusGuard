@@ -199,7 +199,25 @@ def test_custom_kibana_url_changes_the_csp_origin(config, stores, users):
 
 def test_kibana_page_has_one_tab_per_themed_dashboard_and_no_filler_text(analyst):
     html = analyst.get('/kibana').get_data(as_text=True)
-    assert html.count('class="kb-tab') == 3 and 'Si le cadre reste vide' not in html and 'Tableau de bord d’analyse' not in html
+    assert html.count('class="kb-tab') == 4 and 'Si le cadre reste vide' not in html and 'Tableau de bord d’analyse' not in html
     alerts = analyst.get('/kibana?tab=alerts').get_data(as_text=True)
     assert 'sentinel-alerts-overview?embed=true&amp;show-time-filter=true' in alerts
     assert 'sentinel-security-overview' in analyst.get('/kibana?tab=nope').get_data(as_text=True)
+
+
+def test_live_ssh_dashboard_file_is_up_to_date_and_uses_mapped_fields():
+    import subprocess
+    import sys as _sys
+    root = pathlib.Path(__file__).resolve().parents[1]
+    assert subprocess.run([_sys.executable, str(root / 'scripts/build_kibana_live.py'), '--check'], cwd=root).returncode == 0
+    objs = [json.loads(line) for line in (root / 'ingestion/kibana/sentinel-live.ndjson').read_text(encoding='utf-8').splitlines()]
+    ids = {o['id'] for o in objs}
+    dash = next(o for o in objs if o['type'] == 'dashboard')
+    assert {r['id'] for r in dash['references']} <= ids                       # import autonome, aucune référence manquante
+    layers = json.loads(next(o for o in objs if o['type'] == 'map')['attributes']['layerListJSON'])
+    assert layers[1]['sourceDescriptor']['geoField'] == 'source.geo.location'
+    mapped = {'@timestamp', 'event.action', 'source.ip', 'source.geo.country_iso_code', 'alert.group', 'service.name', 'event.outcome'}
+    for o in objs:
+        if o['type'] == 'visualization':
+            for agg in json.loads(o['attributes']['visState'])['aggs']:
+                assert agg['params'].get('field') in (None, *mapped)

@@ -19,6 +19,12 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 ROOT = Path(__file__).resolve().parents[1]
 EVID = ROOT / 'docs/evidence'
 PY = sys.executable
@@ -29,22 +35,46 @@ def say(msg):
     print(f'\n=== {msg}', flush=True)
 
 
+LOGS = EVID / 'logs'
+
+
 def run(name, cmd, env=None, timeout=1800, quiet=False):
+    """Lance une étape ; sa sortie s'affiche ET est gardée dans docs/evidence/logs/<n>.log (diagnostic après coup)."""
     say(name)
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = LOGS / f'{len(STEPS) + 1:02d}.log'
     t0 = time.monotonic()
+    tail = []
     try:
-        p = subprocess.run(cmd, cwd=ROOT, env={**os.environ, **(env or {})}, timeout=timeout,
-                           capture_output=quiet, text=True, encoding='utf-8', errors='replace')
-        ok = p.returncode == 0
-        detail = '' if ok or not quiet else (p.stdout + p.stderr).strip().splitlines()[-1:]
-    except subprocess.TimeoutExpired:
-        ok, detail = False, f'délai dépassé ({timeout} s)'
+        with log.open('w', encoding='utf-8') as fh:
+            fh.write(f'# {name}\n# {" ".join(map(str, cmd))}\n')
+            p = subprocess.Popen(cmd, cwd=ROOT, env={**os.environ, 'PYTHONIOENCODING': 'utf-8', **(env or {})},
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace')
+            deadline = time.monotonic() + timeout
+            for line in p.stdout:
+                fh.write(line)
+                tail = (tail + [line.rstrip()])[-3:]
+                if not quiet:
+                    print(line, end='', flush=True)
+                if time.monotonic() > deadline:
+                    p.kill()
+                    tail.append(f'délai dépassé ({timeout} s)')
+                    break
+            ok = p.wait() == 0
     except FileNotFoundError as exc:
-        ok, detail = False, str(exc)
+        ok, tail = False, [str(exc)]
     secs = round(time.monotonic() - t0)
-    STEPS.append({'step': name, 'ok': ok, 'seconds': secs, 'detail': detail if isinstance(detail, str) else ' '.join(detail)})
-    print(f"--> {'OK' if ok else 'ÉCHEC'} ({secs} s)", flush=True)
+    fails = [t for t in tail if 'FAIL' in t or 'STOP' in t or 'Error' in t or 'délai' in t]
+    STEPS.append({'step': name, 'ok': ok, 'seconds': secs, 'detail': '' if ok else (fails or tail or [''])[-1][:160],
+                  'log': str(log.relative_to(ROOT))})
+    print(f"--> {'OK' if ok else 'ÉCHEC'} ({secs} s) — journal : {log.relative_to(ROOT)}", flush=True)
     return ok
+
+
+def unblock_all():
+    """Les tests attaquent volontairement la page de connexion : l'auto-protection bloque alors la machine de test."""
+    run('Levée des blocages créés par les tests', ['docker', 'compose', 'exec', '-T', 'webapp', 'flask', '--app', 'app.main',
+                                                   'unblock-ip', '--all'], timeout=120)
 
 
 def dc(*args, **kw):
@@ -132,10 +162,7 @@ def main(argv=None):
                                                            '--evidence', 'docs/evidence/verify_s4.json'])
     run('verify_s5 (temps réel, WebSocket, latence, rapport)', [PY, 'scripts/verify_s5.py', '--password', pw,
                                                                  '--admin-password', pw, '--evidence'])
-    run('Tests de sécurité', [PY, 'scripts/security_check.py', '--analyst-password', pw, '--auditor-password', pw,
-                              '--rate', '--evidence'])
-    say('Pause de 70 s (fin de la limitation de débit déclenchée volontairement)')
-    time.sleep(70)
+    unblock_all()
     run('Tests de reprise (Redis, worker, Elasticsearch, Kafka)', [PY, 'scripts/recovery_check.py', '--password', pw,
                                                                    '--kafka', '--evidence'], timeout=1500)
     if a.load and not shutil.which('locust'):
@@ -149,6 +176,11 @@ def main(argv=None):
                  '-r', '10', '-t', '3m', '--csv', 'docs/evidence/load', '--html', 'docs/evidence/load_report.html',
                  '--only-summary'], env={'SENTINEL_PASSWORD': pw}, timeout=600)
         run('Webapp avec limiteur rétabli', ['docker', 'compose', 'up', '-d', 'webapp'])
+    # En dernier : la force brute volontaire sur la page de connexion fait bloquer la machine de test 15 minutes.
+    unblock_all()
+    run('Tests de sécurité', [PY, 'scripts/security_check.py', '--analyst-password', pw, '--auditor-password', pw,
+                              '--rate', '--evidence'])
+    unblock_all()
     if a.experiments:
         run('Expériences ML/NLP (S6)', [PY, 'experiments/run_s6.py'], timeout=1800)
 
@@ -156,7 +188,7 @@ def main(argv=None):
     now = datetime.now(timezone.utc)
     lines = [f'# Recette du {now:%d/%m/%Y %H:%M} UTC', '', f'{passed}/{len(STEPS)} étapes réussies.', '',
              '| Étape | Résultat | Durée |', '|---|---|---|']
-    lines += [f"| {s['step']} | {'réussie' if s['ok'] else 'échec ' + (s['detail'] or '')} | "
+    lines += [f"| {s['step']} | {'réussie' if s['ok'] else 'échec : ' + (s['detail'] or '') + ' (' + s.get('log', '') + ')'} | "
               f"{'' if s['seconds'] is None else str(s['seconds']) + ' s'} |" for s in STEPS]
     lines += ['', 'Preuves détaillées : fichiers JSON de ce dossier ; couverture : `coverage/index.html`.']
     (EVID / 'RECETTE.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')

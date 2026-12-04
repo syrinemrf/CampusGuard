@@ -3,6 +3,7 @@
 
 This script intentionally uses only the Python standard library so it can run
 from the host before the application dependencies have been installed.
+
 """
 
 from __future__ import annotations
@@ -17,6 +18,12 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import Any, Callable
+
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
 
 
 DEFAULT_FLASK_URL = os.getenv("CAMPUSGUARD_FLASK_URL", "http://127.0.0.1:8000")

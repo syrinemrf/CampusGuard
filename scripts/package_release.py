@@ -10,6 +10,12 @@ import sys
 import zipfile
 from pathlib import Path
 
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN = ('.env', 'datasets/raw/', 'datasets/stream/sshd', 'uploads/staging', 'uploads/ready')
 

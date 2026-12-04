@@ -131,6 +131,7 @@ services:
       - ./ingestion/kibana/data-view.json:/setup/kibana-data-view.json:ro
       - ./ingestion/kibana/data-view-alerts.json:/setup/kibana-data-view-alerts.json:ro
       - ./ingestion/kibana/sentinel-dashboard.ndjson:/setup/sentinel-dashboard.ndjson:ro
+      - ./ingestion/kibana/sentinel-live.ndjson:/setup/sentinel-live.ndjson:ro
     depends_on:
       kibana: {condition: service_healthy}
     networks: [sentinel]
@@ -254,7 +255,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_NUM_PARTITIONS: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"     # filet de sécurité si kafka-init n'a pas tourné
       KAFKA_LOG_RETENTION_HOURS: 24
       KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
     ports: ["127.0.0.1:29092:29092"]
@@ -290,7 +291,7 @@ services:
       - ./datasets/stream:/var/log/sentinel:ro
       - filebeat-data:/usr/share/filebeat/data
     depends_on:
-      kafka-init: {condition: service_completed_successfully}
+      kafka: {condition: service_healthy}
     networks: [sentinel]
 networks:
   sentinel: {driver: bridge}

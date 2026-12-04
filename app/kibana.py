@@ -25,6 +25,15 @@ VISUALIZATION_IDS = {
     'alerts_timeline': 'sentinel-vis-alerts-over-time', 'alerts_severity': 'sentinel-vis-alerts-severity',
     'alerts_rules': 'sentinel-vis-alerts-top-rules', 'alerts_targets': 'sentinel-vis-alerts-top-targets',
 }
+# 4ᵉ tableau de bord (S6) : attaques SSH réelles en direct, avec la carte des origines. Fichier d'import séparé
+# (sentinel-live.ndjson) : s'il échouait, les 3 tableaux de bord principaux ne seraient pas touchés.
+LIVE_DASHBOARD = ('sentinel-ssh-live', 'Attaques SSH en direct')
+MAP_ID = 'sentinel-map-attack-origins'
+LIVE_VISUALIZATION_IDS = {
+    'ssh_actions': 'sentinel-vis-ssh-actions', 'ssh_top_ips': 'sentinel-vis-ssh-top-attackers',
+    'ssh_countries': 'sentinel-vis-ssh-countries', 'ssh_sequences': 'sentinel-vis-ssh-sequence-alerts',
+}
+ALL_DASHBOARDS = {**DASHBOARDS, 'live': LIVE_DASHBOARD}
 TIMEZONE = 'Africa/Tunis'
 # Runtime fields of the data view (computed at query time, nothing re-indexed): hour of day and weekday in local time.
 RUNTIME_FIELDS = {

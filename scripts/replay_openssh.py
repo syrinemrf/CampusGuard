@@ -28,6 +28,12 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 BASE = Path(__file__).resolve().parents[1]
 SOURCE_URL = 'https://raw.githubusercontent.com/logpai/loghub/master/OpenSSH/OpenSSH_2k.log'
 RAW = BASE / 'datasets/raw/OpenSSH_2k.log'

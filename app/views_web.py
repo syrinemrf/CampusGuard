@@ -2,7 +2,7 @@
 from flask import Blueprint, current_app, render_template, request
 from flask_login import current_user
 
-from app.kibana import DASHBOARDS, dashboard_url, discover_url
+from app.kibana import ALL_DASHBOARDS as DASHBOARDS, dashboard_url, discover_url
 from app.security import ROLE_ADMIN, ROLE_ANALYST, roles_required
 from app.services.overview import PERIODS, OverviewService, fmt_age
 from app.services.prefs import WIDGET_LABELS, DashboardPrefs

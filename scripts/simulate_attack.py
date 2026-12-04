@@ -26,6 +26,12 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 TUNIS = timezone(timedelta(hours=1))        # Africa/Tunis: UTC+1, no daylight saving time since 2009
 PARTS = ('brute-force', 'stuffing', 'country', 'off-hours', 'escalation', 'sqli')
 

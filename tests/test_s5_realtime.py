@@ -97,7 +97,7 @@ def test_stream_pipeline_is_registered_and_publishes_after_indexing():
     fb = yaml.safe_load((ROOT / 'ingestion/filebeat/filebeat.yml').read_text())
     assert fb['output.kafka']['topic'] == 'logs.auth' and fb['http.enabled'] is True
     compose = yaml.safe_load((ROOT / 'docker-compose.yml').read_text())['services']
-    assert compose['kafka-init']['profiles'] == ['stream'] and 'kafka-init' in compose['filebeat']['depends_on']
+    assert compose['kafka-init']['profiles'] == ['stream'] and 'kafka' in compose['filebeat']['depends_on']
 
 
 # ---------------------------------------------------------------- WebSocket : relais Redis → navigateur

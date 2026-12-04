@@ -258,13 +258,19 @@ def register_cli(app):
         click.echo('Règles créées : ' + (', '.join(created) if created else 'aucune (déjà présentes)'))
 
     @app.cli.command('unblock-ip')
-    @click.argument('ip')
-    def unblock_ip(ip):
-        """Lift a block immediately (recovery if your own address was blocked during a demo)."""
+    @click.argument('ip', required=False)
+    @click.option('--all', 'everything', is_flag=True, help='lever tous les blocages en cours')
+    def unblock_ip(ip, everything):
+        """Lift a block immediately (recovery if your own address was blocked during a demo or a test)."""
         from app.alerting.blocklist import Blocklist
         stores = app.extensions['sentinel_stores']
-        done = Blocklist(stores.redis, stores.db, app.extensions['sentinel_config']).unblock(ip, 'cli')
-        click.echo(f'{ip} débloquée.' if done else f'{ip} n’était pas bloquée.')
+        bl = Blocklist(stores.redis, stores.db, app.extensions['sentinel_config'])
+        targets = [b['ip'] for b in bl.active()] if everything else [ip] if ip else []
+        if not targets:
+            raise click.ClickException('Indiquez une IP ou --all.')
+        for t in targets:
+            done = bl.unblock(t, 'cli')
+            click.echo(f'{t} débloquée.' if done else f'{t} n’était pas bloquée.')
 
     @app.cli.command('train-sequence-model')
     @click.option('--days', default=7, show_default=True, help='historique utilisé')

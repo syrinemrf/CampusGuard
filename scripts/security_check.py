@@ -14,6 +14,12 @@ from pathlib import Path
 
 import requests
 
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 RESULTS = []
 ROOT = Path(__file__).resolve().parents[1]
 

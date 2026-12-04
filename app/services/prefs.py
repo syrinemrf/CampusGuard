@@ -3,9 +3,10 @@ from datetime import datetime, timezone
 
 from app.services.overview import DEFAULT_PERIOD, PERIODS
 
-WIDGETS = ('global', 'kpis', 'alerts', 'priorities', 'health', 'imports', 'searches')
+WIDGETS = ('global', 'kpis', 'alerts', 'priorities', 'origins', 'health', 'imports', 'searches')
 WIDGET_LABELS = {
     'global': 'Synthèse de l’indexation (chiffres et graphiques)', 'kpis': 'Indicateurs d’authentification', 'alerts': 'Alertes à traiter', 'priorities': 'IP à examiner en priorité',
+    'origins': 'Origine des attaques et détections comportementales',
     'health': 'Santé de la plateforme et de l’ingestion', 'imports': 'Mes derniers imports',
     'searches': 'Mes dernières recherches',
 }

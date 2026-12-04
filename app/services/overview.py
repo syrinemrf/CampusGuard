@@ -68,6 +68,7 @@ def build_auth_query(period):
                 'failures': {'filter': fail, 'aggs': {
                     'ips': {'cardinality': {'field': 'source.ip'}},
                     'users': {'cardinality': {'field': 'user.name'}},
+                    'countries': {'terms': {'field': 'source.geo.country_iso_code', 'size': 6, 'missing': '--'}},
                     'top_ips': {'terms': {'field': 'source.ip', 'size': 5}, 'aggs': {
                         'users': {'cardinality': {'field': 'user.name'}},
                         'last': {'max': {'field': '@timestamp'}},
@@ -117,6 +118,9 @@ def shape_auth(raw, period):
                     'last': b.get('last', {}).get('value_as_string'),
                     'country': country[0]['key'] if country else None})
     spark = [b['doc_count'] for b in cfail.get('spark', {}).get('buckets', [])]
+    total_f = sum(b['doc_count'] for b in cfail.get('countries', {}).get('buckets', [])) or 1
+    countries = [{'code': b['key'], 'name': country_name(b['key']), 'flag': flag(b['key']), 'failures': b['doc_count'],
+                  'pct': round(100 * b['doc_count'] / total_f)} for b in cfail.get('countries', {}).get('buckets', [])]
     return {
         'period': period, 'period_label': PERIODS[period]['label'], 'events': cur.get('doc_count', 0),
         'kpis': {
@@ -125,8 +129,26 @@ def shape_auth(raw, period):
             'failing_ips': {'value': ips, 'previous': p_ips, 'delta_pct': _delta(ips, p_ips)},
             'targeted_users': {'value': users, 'previous': p_users, 'delta_pct': _delta(users, p_users)},
         },
-        'top_ips': top, 'spark': spark,
+        'top_ips': top, 'spark': spark, 'countries': countries,
     }
+
+
+COUNTRY_NAMES = {'CN': 'Chine', 'US': 'États-Unis', 'RU': 'Russie', 'MX': 'Mexique', 'VN': 'Viêt Nam', 'KR': 'Corée du Sud',
+                 'FR': 'France', 'TN': 'Tunisie', 'DE': 'Allemagne', 'NL': 'Pays-Bas', 'BR': 'Brésil', 'IN': 'Inde',
+                 'GB': 'Royaume-Uni', 'HK': 'Hong Kong', 'TW': 'Taïwan', 'JP': 'Japon', 'UA': 'Ukraine', 'IR': 'Iran',
+                 'SG': 'Singapour', 'CA': 'Canada', 'IT': 'Italie', 'ES': 'Espagne', 'TR': 'Turquie', 'ID': 'Indonésie',
+                 '--': 'Sans pays (adresse privée ou de documentation)'}
+
+
+def country_name(code):
+    return COUNTRY_NAMES.get(code, code)
+
+
+def flag(code):
+    """Drapeau en emoji à partir du code ISO (deux « regional indicators ») ; rien pour une adresse sans pays."""
+    if not code or len(code) != 2 or not code.isalpha():
+        return ''
+    return ''.join(chr(0x1F1E6 + ord(c) - ord('A')) for c in code.upper())
 
 
 def shape_freshness(raw, now=None):
@@ -294,6 +316,14 @@ class OverviewService:
             out['blocked_ips'] = [b['ip'] for b in Blocklist(self.redis, self.db, self.cfg).active()]
         except Exception:  # noqa: BLE001
             log.warning('alerting summary unavailable on the home page')
+        try:     # détections comportementales (règle « Séquence SSH inhabituelle », S6) : les 4 dernières
+            seq = self.db.alerts.find({'rule_id': 'ml-sequence-ssh'}, {'group': 1, 'message': 1, 'triggered_at': 1, 'status': 1})
+            seq = sorted(seq, key=lambda d: -d['triggered_at'].timestamp())[:4]
+            out['sequence_alerts'] = [{'id': d['_id'], 'ip': d.get('group'), 'status': d.get('status'),
+                                       'why': (d.get('message') or '').split(' : ', 1)[-1],
+                                       'at': d['triggered_at'].strftime('%d/%m %H:%M')} for d in seq]
+        except Exception:  # noqa: BLE001
+            out['sequence_alerts'] = []
         try:
             out['worker'] = json.loads(self.redis.get(HEARTBEAT_KEY) or 'null')
         except Exception:  # noqa: BLE001

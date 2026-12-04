@@ -19,6 +19,12 @@ import pathlib
 
 import requests
 
+for _stream in (sys.stdout, sys.stderr):        # console Windows (cp1252) : jamais d'erreur d'affichage
+    try:
+        _stream.reconfigure(encoding='utf-8', errors='replace')
+    except (AttributeError, ValueError):
+        pass
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from app.kibana import ALERTS_DATA_VIEW_ID, DASHBOARD_ID as DASHBOARD, DASHBOARDS, RUNTIME_FIELDS, VISUALIZATION_IDS  # noqa: E402
 

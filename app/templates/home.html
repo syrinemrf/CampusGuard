@@ -77,12 +77,28 @@
       {% for ip in a.top_ips %}<tr>
         <td class="mono"><a class="iplink" href="{{ url_for('web.search_page') }}?ip={{ ip.ip|urlencode }}&amp;outcome=failure">{{ ip.ip }}</a>{% if ip.ip in ov.blocked_ips %} <span class="pl cr">bloquée</span>{% endif %}</td><td><b>{{ ip.failures }}</b></td>
         <td>{% if ip.users > 1 %}<span class="pl hi">{{ ip.users }} comptes</span>{% else %}{{ ip.users }}{% endif %}</td>
-        <td>{{ ip.country or '—' }}</td><td class="nowrap">{{ (ip.last or '—')[5:16].replace('T', ' ') }}</td></tr>{% endfor %}
+        <td>{% if ip.country %}{{ ip.country }}{% elif ip.ip.startswith(('10.', '172.', '192.168.', '127.')) %}<span class="pl mu" title="Adresse privée : passerelle Docker de cette machine (tests, démonstration)">réseau local</span>{% else %}—{% endif %}</td><td class="nowrap">{{ (ip.last or '—')[5:16].replace('T', ' ') }}</td></tr>{% endfor %}
     </tbody></table></div>
     {% elif a %}<p class="sub">Aucun échec d’authentification sur la période. 👍</p>{% endif %}
     <p class="sub small">Pays absent : adresse privée ou de documentation (RFC 5737), sans géolocalisation possible.</p>
   </section>{% endif %}
 </div>
+
+{% if widgets.origins and a %}<div class="g g2 duo">
+  <section class="cd"><h2>D’où viennent les échecs ?</h2>
+    <p class="sub">Pays des adresses en échec sur la période (GeoIP de Logstash).</p>
+    {% if a.countries %}<ul class="geo-bars">{% for c in a.countries %}<li><span class="geo-flag" aria-hidden="true">{{ c.flag or '·' }}</span>
+      <span class="geo-name">{{ c.name }}</span><span class="geo-bar"><i class="w{{ (c.pct // 5) * 5 }}"></i></span><b>{{ c.failures }}</b></li>{% endfor %}</ul>
+    {% else %}<p class="sub">Aucun échec géolocalisé sur la période. Rejouez le journal sshd réel : <code>python scripts/replay_openssh.py</code>.</p>{% endif %}
+  </section>
+  <section class="cd"><h2>Détections comportementales</h2>
+    <p class="sub">IP dont la suite d’actions ne ressemble à aucun usage normal (règle « Séquence SSH inhabituelle »), souvent bien avant qu’un seuil soit atteint.</p>
+    {% if ov.sequence_alerts %}<ul class="seq-list">{% for s in ov.sequence_alerts %}<li>
+      <div><a class="iplink mono" href="{{ url_for('web.search_page') }}?ip={{ s.ip|urlencode }}">{{ s.ip }}</a> <small class="mu">{{ s.at }} UTC{{ ' · résolue' if s.status == 'resolved' }}</small></div>
+      <p>{{ s.why }}</p></li>{% endfor %}</ul>
+    {% else %}<p class="sub">Aucune séquence inhabituelle détectée pour l’instant.</p>{% endif %}
+  </section>
+</div>{% endif %}
 
 {% if widgets.health %}<section class="cd block">
   <h2>Santé de la plateforme</h2>
