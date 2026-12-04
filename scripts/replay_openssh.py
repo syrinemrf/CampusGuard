@@ -15,6 +15,7 @@ Exemples :
     python scripts/replay_openssh.py --download            # télécharge le journal (une fois)
     python scripts/replay_openssh.py --speed 60            # ~4 h de journal rejouées en ~4 min
     python scripts/replay_openssh.py --to tcp --speed 120 --limit 500
+    python scripts/replay_openssh.py --campus              # + trafic légitime d'un campus simulé, mêlé aux attaques
 """
 import argparse
 import hashlib
@@ -109,14 +110,31 @@ class Sink:
 def replay(events, sink, speed=60.0, max_gap=5.0, sleep=time.sleep, clock=None):
     real_users, sent = set(), 0
     previous = events[0][0] if events else 0
-    for t, host, pid, msg in events:
+    for ev in events:
+        t, host, pid, msg = ev[:4]
+        synthetic = len(ev) > 4 and ev[4]
         gap = min(max(t - previous, 0) / speed, max_gap) if speed > 0 else 0
         if gap:
             sleep(gap)
         previous = t
-        sink.write(syslog_line(host, pid, pseudonymize(msg, real_users), clock() if clock else None))
+        sink.write(syslog_line(host, pid, msg if synthetic else pseudonymize(msg, real_users), clock() if clock else None))
         sent += 1
     return sent
+
+
+def campus_events():
+    """Trafic légitime simulé sur la même plage horaire (experiments/campus_benign.py), marqué « synthétique »."""
+    sys.path.insert(0, str(BASE / 'experiments'))
+    from campus_benign import generate
+    lines, _ = generate(seed=2026)
+    out = []
+    for line in lines:
+        m = LINE.match(line)
+        if m:
+            mon, day, hh, mm, ss, host, _, pid, msg = m.groups()
+            t = (((MONTHS.get(mon, 1) * 31 + int(day)) * 24 + int(hh)) * 60 + int(mm)) * 60 + int(ss)
+            out.append((t, host, pid, msg.rstrip(), True))
+    return out
 
 
 def main(argv=None):
@@ -131,6 +149,7 @@ def main(argv=None):
     p.add_argument('--max-gap', type=float, default=5.0, help='attente maximale entre deux lignes, en secondes')
     p.add_argument('--limit', type=int, default=0)
     p.add_argument('--loop', action='store_true', help='recommencer à la fin du journal')
+    p.add_argument('--campus', action='store_true', help='mêler le trafic légitime d’un campus simulé (90 utilisateurs)')
     a = p.parse_args(argv)
     if a.download:
         a.source.parent.mkdir(parents=True, exist_ok=True)
@@ -140,6 +159,9 @@ def main(argv=None):
     events = read_events(a.source)
     if a.limit:
         events = events[:a.limit]
+    if a.campus:
+        end = events[-1][0] if events else 0
+        events = sorted(events + [e for e in campus_events() if e[0] <= end], key=lambda e: e[0])
     try:
         sink = Sink(a.to, a.out, a.host, a.port)
     except OSError as exc:

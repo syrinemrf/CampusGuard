@@ -1,7 +1,7 @@
-# S6 — Expériences : règles vs Isolation Forest, TF-IDF vs MiniLM
+# S6 — Expériences : détecter les attaques SSH et regrouper les messages
 
 Reproduire : `pip install -r requirements-ml.txt` puis `python experiments/run_s6.py`
-(résultats bruts : `s6_results.json`, figures : `s6_anomaly.png`, `s6_templates.png`).
+(résultats bruts : `s6_results.json`, figures : `s6_sequences.png`, `s6_anomaly.png`, `s6_templates.png`).
 
 ## Données
 
@@ -35,11 +35,47 @@ une coupure avant authentification, aucune réussite — et l'explique, par exem
 **Ce qui le trompe.** Les étudiants qui oublient leur mot de passe (4 à 6 échecs d'affilée) : leur profil ressemble
 à une petite force brute. La règle de seuil se trompe aussi sur les 6 échecs.
 
-**Décision retenue dans l'application.** Les deux méthodes ont des rôles différents :
-- les **règles** déclenchent la réponse immédiate (blocage de l'IP) parce que leurs alertes sont presque toujours justes ;
-- **Isolation Forest** devient une règle « Comportement SSH anormal » de gravité moyenne, **sans blocage**, qui
-  propose à l'analyste les attaques lentes avec leurs causes probables (`app/ml/online.py`, type de règle `anomaly`).
-  Le worker réapprend à chaque cycle sur les 7 derniers jours, en écartant les fenêtres déjà signalées par les règles.
+**Première décision, revue ensuite.** Isolation Forest avait d'abord été intégré au worker (règle de type `anomaly`,
+toujours disponible avec `requirements-ml.txt`). L'expérience suivante l'a remplacé par un modèle plus juste et plus léger.
+
+## 1 bis. Quatre familles de détection, jugées comme en exploitation
+
+Isolation Forest est la méthode la plus répandue dans les travaux sur la force brute ; elle sert ici de point de
+comparaison. La littérature récente sur les logs suit deux autres pistes : apprendre l'**ordre normal des événements**
+(DeepLog, LogBERT, LogLLM) et comparer chaque séquence aux **séquences normales connues sans entraînement** (RAPID,
+RAGLog). Nous avons retenu de chacune la version la plus légère, compatible avec un worker de 192 Mo, puis mesuré ce qui
+compte dans un SOC : qui est trouvé, à quel moment, et à quel coût. Chaque méthode lit les événements d'une IP un par un,
+dans l'ordre, comme en production. Un événement est typé par l'action classée par Logstash (compte inexistant, échec,
+coupure avant authentification, déconnexion normale…).
+
+| Méthode | IP attaquantes trouvées | IP légitimes signalées | Alerte après (médiane) | Coût par événement | Taille du modèle |
+|---|---|---|---|---|---|
+| Règles (5 échecs ou 5 comptes) | 11 / 29 | 4 / 92 | 14 événements | 1,5 µs | 2 seuils |
+| Isolation Forest (compteurs) | 24 / 29 | 35 / 92 | 4 événements | 10 ms | 150 arbres |
+| **Transitions entre événements** (esprit DeepLog) | **25 / 29** | **1 / 92** | **2 événements** | **0,6 µs** | **13 transitions** |
+| Plus proche séquence normale (esprit RAPID) | 29 / 29 | 8 / 92 | 1 événement | 0,45 ms | 239 séquences |
+
+- **Le modèle de transitions l'emporte** : presque autant d'attaquants que la recherche de voisins, une seule fausse
+  alerte, alerte au 2ᵉ événement là où les règles attendent le 14ᵉ, et un modèle de quelques kilo-octets sans
+  bibliothèque d'apprentissage. Son explication est directement lisible : « nom d'hôte falsifié suivi de compte
+  inexistant (jamais vu dans le trafic normal) ».
+- **Isolation Forest perd en flux continu** : jugé à la fin de chaque fenêtre il signalait 11 IP légitimes, jugé à
+  chaque événement (fenêtre incomplète) il en signale 35. Les compteurs d'une fenêtre qui commence ressemblent à une anomalie.
+- **La recherche du plus proche voisin trouve tout**, sans aucun apprentissage, mais signale 8 utilisateurs légitimes et
+  coûte 700 fois plus de calcul que les transitions. C'est la bonne piste quand on n'a aucun historique normal.
+- **La seule fausse alerte des transitions** : un utilisateur connecté qui se trompe ensuite deux fois de mot de passe
+  depuis la même adresse. Les 4 attaquants manqués n'ont produit que des suites qu'on voit aussi chez des utilisateurs
+  normaux (un échec puis une déconnexion).
+
+**Décision.** La règle « Séquence SSH inhabituelle » (modèle de transitions) remplace Isolation Forest dans le worker :
+gravité moyenne, explication en clair, pas de blocage automatique. Les règles à seuil restent la réponse immédiate.
+Le modèle livré a été appris sur une journée normale simulée ; `flask --app app.main train-sequence-model` le complète
+avec les sessions réelles des IP de confiance (connexion réussie, jamais alertées). scikit-learn et numpy sortent de
+l'image de l'application : le système est plus léger qu'avant cette expérience.
+
+**Limite.** Le trafic normal est simulé et peu varié : sur un vrai campus, plus de suites différentes seraient
+« habituelles » et le modèle devrait être réappris (c'est le rôle de la commande ci-dessus). Les chiffres valent pour
+ce jeu de données et indiquent un ordre de grandeur, pas une performance garantie.
 
 ## 2. Regrouper les messages par type : TF-IDF vs MiniLM
 

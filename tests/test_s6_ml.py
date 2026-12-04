@@ -179,7 +179,10 @@ def test_anomaly_rule_validation_and_alert(stores, config):
     store = R.RuleStore(stores.db)
     store.seed_defaults()
     for r in store.all():
-        store.set_enabled(r['_id'], r['_id'] == 'ml-anomaly-ssh', 'test')
+        store.set_enabled(r['_id'], False, 'test')
+    store.save({'id': 'ml-anomaly-ssh', 'name': 'Comportement SSH anormal (Isolation Forest)', 'type': 'anomaly',
+                'query': 'service.name:openssh', 'window': '5m', 'group_by': 'source.ip', 'threshold': 10,
+                'severity': 'medium', 'actions': {'email': False, 'block_ip': False}}, 'test')
     stores.es = CompositeES(history() + [bucket(596, '52.80.1.2', n=4, fails=1, ok=0, invalid=1, preauth=2)])
     eng = AlertEngine(stores, config, now=lambda: datetime(2026, 11, 20, 18, 0, tzinfo=timezone.utc))
     assert eng.run_once()['created'] == 1

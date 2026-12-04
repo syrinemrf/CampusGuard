@@ -1,0 +1,31 @@
+{
+ "source": "campus_benign seed=7 (journée normale simulée)",
+ "sequences": 91,
+ "counts": {
+  "<début>": {
+   "ssh-login:success": 79,
+   "pam-auth-failure": 12
+  },
+  "ssh-login:success": {
+   "ssh-login:success": 60,
+   "ssh-disconnect": 232,
+   "pam-auth-failure": 4
+  },
+  "ssh-disconnect": {
+   "ssh-disconnect": 64,
+   "ssh-login:success": 131,
+   "pam-auth-failure": 10
+  },
+  "pam-auth-failure": {
+   "ssh-login:failure": 40
+  },
+  "ssh-login:failure": {
+   "ssh-login:success": 25,
+   "pam-auth-failure": 14,
+   "ssh-disconnect:preauth": 1
+  },
+  "ssh-disconnect:preauth": {
+   "ssh-login:success": 1
+  }
+ }
+}

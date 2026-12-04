@@ -12,7 +12,7 @@
 | S3 | Centre de pilotage, 3 dashboards Kibana thématiques (paysage), modal de détail, 404, mobile, préférences, requête avancée Lucene / Query DSL | 63 tests | **`verify_s3` 13/13** (13 nov.) — `docs/evidence/verify_s3.json` |
 | S4 | Alerting (module G) + réponse SOAR-lite (blocage d'IP local à durée limitée) | 39 tests | **`verify_s4` 21/21** (13 nov.) — `docs/evidence/verify_s4.json` |
 | S5 | Temps réel (module H) : sshd réel → Filebeat → Kafka → Logstash → WebSocket ; escalade, veille, commentaires ; rapport PDF mensuel | 32 tests | `verify_s5` à exécuter sur la stack (script prêt) |
-| S6 | Expériences ML/NLP (règles vs Isolation Forest, TF-IDF vs MiniLM vs Drain3), Isolation Forest dans le worker ; tests de charge, sécurité, reprise | 11 tests + expériences | `docs/experiments/S6_EXPERIENCES.md` ; `security_check`, `recovery_check`, Locust à exécuter sur la stack |
+| S6 | Expériences ML/NLP (règles, Isolation Forest, transitions, plus proche séquence ; TF-IDF vs MiniLM vs Drain3), modèle de transitions dans le worker ; tests de charge, sécurité, reprise | 11 tests + expériences | `docs/experiments/S6_EXPERIENCES.md` ; `security_check`, `recovery_check`, Locust à exécuter sur la stack |
 
 `python -m pytest -q` → **311 passed** (MongoDB, Redis et Elasticsearch simulés par mongomock, fakeredis et un faux client ES ;
 Docker, Logstash et Kibana ne sont pas lancés par les tests). Les pages ont aussi été contrôlées dans Chromium (bureau 1440 px et
@@ -86,8 +86,9 @@ Deux tableaux de bord **complémentaires**, sans graphique en double :
 ## S6 — expériences (20 novembre 2026)
 
 Résultats et protocole : `docs/experiments/S6_EXPERIENCES.md`. En bref : les règles trouvent 10 des 29 IP attaquantes
-réelles (F1 0,46), Isolation Forest 24 (F1 0,77) avec 11 IP légitimes signalées contre 4 ; décision : règles pour bloquer,
-Isolation Forest pour signaler (règle `ml-anomaly-ssh`, sans blocage). Regroupement des messages : le masquage double la GA,
+réelles ; jugées événement par événement, Isolation Forest en trouve 24 mais signale 35 IP légitimes ; le modèle de transitions
+entre événements en trouve 25 avec 1 fausse alerte, au 2ᵉ événement, pour 0,6 µs par événement. Décision : règles pour
+bloquer, transitions pour signaler (règle `ml-sequence-ssh`, sans blocage) ; scikit-learn retiré de l'image. Regroupement des messages : le masquage double la GA,
 MiniLM n'apporte rien sur sshd pour un coût 500 fois supérieur, Drain3 retrouve exactement les 14 types.
 
 ## Preuves sur la stack réelle (13 novembre 2026)

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-20T22:26:05+00:00",
+  "generated_at": "2026-12-04T22:53:45+00:00",
   "anomaly": {
     "windows": 442,
     "attack_windows": 50,
@@ -284,7 +284,7 @@
         "ga": 0.337,
         "ari": 0.95,
         "nmi": 0.902,
-        "seconds": 0.021
+        "seconds": 0.035
       },
       {
         "method": "TF-IDF, masqué",
@@ -294,7 +294,7 @@
         "ga": 0.693,
         "ari": 0.964,
         "nmi": 0.973,
-        "seconds": 0.015
+        "seconds": 0.028
       },
       {
         "method": "MiniLM, brut",
@@ -304,7 +304,7 @@
         "ga": 0.337,
         "ari": 0.955,
         "nmi": 0.92,
-        "seconds": 11.902
+        "seconds": 16.189
       },
       {
         "method": "MiniLM, masqué",
@@ -314,7 +314,7 @@
         "ga": 0.693,
         "ari": 0.962,
         "nmi": 0.973,
-        "seconds": 13.174
+        "seconds": 16.72
       },
       {
         "method": "Drain3 (référence)",
@@ -324,7 +324,7 @@
         "ga": 1.0,
         "ari": 1.0,
         "nmi": 1.0,
-        "seconds": 0.013
+        "seconds": 0.029
       }
     ],
     "novelty": {
@@ -374,5 +374,106 @@
         "example": "reverse mapping checking getaddrinfo for <HOST> [<IP>] failed - POSSIBLE BREAK-IN ATTEMPT!"
       }
     ]
+  },
+  "sequences": {
+    "results": [
+      {
+        "method": "Règles (seuils du worker)",
+        "attack_ips_found": 11,
+        "attack_ips": 29,
+        "benign_ips_flagged": 4,
+        "benign_ips": 92,
+        "precision": 0.733,
+        "recall": 0.379,
+        "f1": 0.5,
+        "median_events_before_alert": 14.0,
+        "median_seconds_before_alert": 13.0,
+        "us_per_event": 1.5,
+        "model": "2 seuils"
+      },
+      {
+        "method": "Isolation Forest (compteurs par fenêtre)",
+        "attack_ips_found": 24,
+        "attack_ips": 29,
+        "benign_ips_flagged": 35,
+        "benign_ips": 92,
+        "precision": 0.407,
+        "recall": 0.828,
+        "f1": 0.545,
+        "median_events_before_alert": 4.0,
+        "median_seconds_before_alert": 2.0,
+        "us_per_event": 10602.8,
+        "model": "150 à 200 arbres (scikit-learn)"
+      },
+      {
+        "method": "Transitions (esprit DeepLog)",
+        "attack_ips_found": 25,
+        "attack_ips": 29,
+        "benign_ips_flagged": 1,
+        "benign_ips": 92,
+        "precision": 0.962,
+        "recall": 0.862,
+        "f1": 0.909,
+        "median_events_before_alert": 2.0,
+        "median_seconds_before_alert": 0.0,
+        "us_per_event": 0.6,
+        "model": "13 transitions"
+      },
+      {
+        "method": "Plus proche séquence normale (esprit RAPID)",
+        "attack_ips_found": 29,
+        "attack_ips": 29,
+        "benign_ips_flagged": 8,
+        "benign_ips": 92,
+        "precision": 0.784,
+        "recall": 1.0,
+        "f1": 0.879,
+        "median_events_before_alert": 1.0,
+        "median_seconds_before_alert": 0.0,
+        "us_per_event": 454.1,
+        "model": "239 séquences normales"
+      }
+    ],
+    "examples": [
+      {
+        "ip": "1.237.174.253",
+        "events_before_alert": 2,
+        "why": "« première apparition » suivi de « coupure avant authentification » (vu 0 % du temps); « coupure avant authentification » suivi de « coupure avant authentification » (vu 0 % du temps)"
+      },
+      {
+        "ip": "103.207.39.16",
+        "events_before_alert": 2,
+        "why": "« première apparition » suivi de « autre » (vu 0 % du temps); « autre » suivi de « compte inexistant » (vu 0 % du temps)"
+      },
+      {
+        "ip": "103.207.39.165",
+        "events_before_alert": 2,
+        "why": "« première apparition » suivi de « autre » (vu 0 % du temps); « autre » suivi de « compte inexistant » (vu 0 % du temps)"
+      },
+      {
+        "ip": "103.207.39.212",
+        "events_before_alert": 2,
+        "why": "« première apparition » suivi de « autre » (vu 0 % du temps); « autre » suivi de « compte inexistant » (vu 0 % du temps)"
+      }
+    ],
+    "false_alarms": [
+      {
+        "ip": "41.226.225.166",
+        "why": "« connexion acceptée » suivi de « échec PAM » (vu 1 % du temps); « mot de passe refusé » suivi de « déconnexion » (vu 0 % du temps)",
+        "sequence": [
+          "ssh-login:success",
+          "pam-auth-failure",
+          "ssh-login:failure",
+          "pam-auth-failure",
+          "ssh-login:failure",
+          "ssh-disconnect"
+        ]
+      }
+    ],
+    "markov_threshold": {
+      "p_min": 0.02,
+      "m": 2
+    },
+    "retrieval_threshold": 0.083
   }
 }

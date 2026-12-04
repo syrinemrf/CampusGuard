@@ -266,6 +266,15 @@ def register_cli(app):
         done = Blocklist(stores.redis, stores.db, app.extensions['sentinel_config']).unblock(ip, 'cli')
         click.echo(f'{ip} débloquée.' if done else f'{ip} n’était pas bloquée.')
 
+    @app.cli.command('train-sequence-model')
+    @click.option('--days', default=7, show_default=True, help='historique utilisé')
+    def train_sequence_model(days):
+        """Learn SSH event transitions from trusted IPs (successful login, never alerted) and store them in MongoDB."""
+        from app.ml.sequence import train_from_history
+        stores = app.extensions['sentinel_stores']
+        n, size = train_from_history(stores.es, app.extensions['sentinel_config'].logs_index, stores.db, days)
+        click.echo(f'{n} séquence(s) de confiance, {size} transition(s) apprises (ajoutées au modèle livré).')
+
     @app.cli.command('set-password')
     @click.argument('username')
     @click.password_option()

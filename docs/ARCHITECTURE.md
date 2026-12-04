@@ -433,7 +433,7 @@ flowchart LR
 
 - **S5 (module H)** : escalade et *snooze*, flux continu, WebSocket avec reconnexion (live tail, KPI en direct), mesure de latence,
   rapport mensuel de conformité.
-- **S6** : comparaison règles / Isolation Forest, TF-IDF / MiniLM, tests de charge, sécurité et reprise.
+- **S6** : comparaison de quatre détecteurs (règles, Isolation Forest, transitions, plus proche séquence) et de TF-IDF / MiniLM / Drain3, tests de charge, sécurité et reprise.
 
 ## 16. Hypothèses et écarts documentés
 
@@ -454,7 +454,7 @@ flowchart LR
   R -. sans Kafka : TCP 5140 .-> LS
   LS --> ES[(Elasticsearch<br/>logs-ssh-*)]
   LS -->|après indexation| PS{{Redis Pub/Sub<br/>sentinel:live:logs}}
-  W[alert-worker<br/>règles + Isolation Forest] --> ES
+  W[alert-worker<br/>règles + séquences] --> ES
   W -->|alertes, escalades| PA{{sentinel:live:alerts}}
   PS --> WS[Flask /ws/live]
   PA --> WS
@@ -468,10 +468,10 @@ flowchart LR
   Gunicorn s'abonne, si bien que plusieurs workers servent des WebSocket sans état partagé.
 - **Latence mesurée**, pas estimée : horodatage d'écriture de la ligne → réception par le serveur WebSocket (médiane et p95
   affichées en direct, 1 000 dernières mesures dans Redis pour la page « Sources & chaîne »).
-- **Isolation Forest dans le worker** (`app/ml/online.py`) : Elasticsearch agrège 9 caractéristiques par (IP, 5 min) sur
-  7 jours (agrégation composite), le modèle apprend sur les fenêtres que les règles ne signalent pas, puis note les
-  10 dernières minutes. Alerte de gravité moyenne avec les causes probables, sans blocage : le choix vient de
-  l'expérience S6 (`docs/experiments/S6_EXPERIENCES.md`), où Isolation Forest trouve plus d'attaquants que les règles mais
-  se trompe plus souvent.
+- **Séquences dans le worker** (`app/ml/sequence.py`) : pour chaque IP vue dans les 30 dernières minutes, les
+  événements sont relus dans l'ordre et comparés à un modèle de transitions appris sur du trafic normal (13 transitions,
+  quelques kilo-octets). Deux suites jamais vues suffisent pour une alerte de gravité moyenne, avec l'explication en
+  clair et sans blocage. Le choix vient de l'expérience S6 : plus juste qu'Isolation Forest, plus précoce que les règles,
+  et sans scikit-learn dans l'image.
 - **Elastic ML** (anomaly detection jobs) n'est pas utilisé : il exige une licence Platinum ou un essai de 30 jours ;
-  Isolation Forest (scikit-learn) donne une détection comparable, explicable et sans licence.
+  un modèle de transitions (esprit DeepLog) donne une détection précoce, explicable, sans licence ni bibliothèque.

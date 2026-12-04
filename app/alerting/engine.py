@@ -78,7 +78,10 @@ class AlertEngine:
     # ------------------------------------------------------------ evaluation
     def evaluate(self, rule):
         """Run the rule's query; return the triggering groups (no side effect). Used by « Tester la règle »."""
-        if rule['type'] == 'anomaly':
+        if rule['type'] == 'sequence':
+            from app.ml.sequence import online_groups
+            return online_groups(self.es, self.cfg.logs_index, rule, self.db, self.now().timestamp())
+        if rule['type'] == 'anomaly':                # nécessite numpy + scikit-learn (requirements-ml.txt)
             from app.ml.online import OnlineDetector
             return OnlineDetector(self.es, self.cfg.logs_index, lambda: self.now().timestamp()).groups(rule)
         raw = self.es.search(self.cfg.logs_index, R.build_query(rule))
