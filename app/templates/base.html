@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{% block title %}CampusGuard{% endblock %} · Sentinel</title>
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/logo.svg') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/sentinel.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/identity.css') }}">
@@ -16,8 +17,8 @@
 <div class="app">
 <aside>
   <div class="logo">
-    <svg viewBox="0 0 28 28" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#18d6c8"/><stop offset="1" stop-color="#7b5cff"/></linearGradient></defs><path d="M14 2l10 4v8c0 6-4.2 10.4-10 12C8.2 24.4 4 20 4 14V6z" fill="url(#lg)"/><path d="M9.5 14l3.2 3.2L18.5 11" fill="none" stroke="#05101a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Sentinel</span>
+    {% include "_logo.html" %}
+    <span class="brand-text"><span class="brand-kicker">CampusGuard</span><span class="brand-name">Sentinel</span></span>
   </div>
   <div class="grp">Navigation</div>
   <a class="nv {% if page == 'home' %}on{% endif %}" href="{{ url_for('web.home') }}">Accueil</a>

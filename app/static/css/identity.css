@@ -52,9 +52,11 @@ body::after{
 
 /* ---------- barre latérale ---------- */
 aside{background:var(--side);border-right:1px solid var(--bd);backdrop-filter:blur(14px)}
-.logo{gap:11px;font-size:18px;letter-spacing:.02em}
-.logo svg{filter:drop-shadow(0 2px 8px rgba(10,169,160,.35))}
-.logo span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:800}
+.logo{gap:11px;align-items:center}
+.logo .brand-mark,.login-brand .brand-mark{width:34px;height:34px;flex:none;filter:drop-shadow(0 3px 6px rgba(14,124,134,.28))}
+.brand-text{display:flex;flex-direction:column;line-height:1.05}
+.brand-kicker{font-size:9.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--mut)}
+.brand-name{font-size:19px;font-weight:800;letter-spacing:-.01em;color:var(--ink)}
 .grp{text-transform:uppercase;letter-spacing:.12em;font-size:10.5px;font-weight:700;opacity:.8}
 .nv{position:relative;transition:background .15s,color .15s}
 .nv.on{background:linear-gradient(90deg,var(--acs),rgba(106,76,240,.07));color:var(--ink)}
@@ -102,8 +104,8 @@ code{color:var(--cyan)}
 /* ---------- connexion et erreurs ---------- */
 .lgn .cd{border-color:color-mix(in srgb,var(--cyan) 25%,transparent);box-shadow:var(--sh),0 30px 70px -30px rgba(106,76,240,.45)}
 .login-brand{display:flex;align-items:center;gap:12px;margin-bottom:4px}
-.login-brand svg{width:40px;height:40px;filter:drop-shadow(0 3px 10px rgba(10,169,160,.4))}
-.login-brand b{font-size:22px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.login-brand .brand-mark{width:44px;height:44px}
+.login-brand b{font-size:22px;font-weight:800;color:var(--ink)}
 .err-code{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 
 /* ---------- page Kibana : onglets thématiques + cadre plein écran ---------- */
