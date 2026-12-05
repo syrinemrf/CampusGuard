@@ -1,5 +1,5 @@
 {
-  "date_utc": "2026-11-13T22:39:03.735480+00:00",
+  "date_utc": "2026-11-14T07:49:04.216891+00:00",
   "kibana_url": "http://localhost:5601",
   "checks": [
     {
@@ -18,24 +18,24 @@
       "detail": "HTTP 200"
     },
     {
-      "name": "12 visualisations présentes",
+      "name": "22 visualisations présentes",
       "passed": true,
-      "detail": "guide=ok, controls=ok, total-events=ok, outcome-split=ok, failure-share=ok, failures-heatmap=ok, top-failing-ips=ok, top-targeted-users=ok, events-over-time=ok, failure-countries=ok, alerts-severity=ok, alerts-over-time=ok"
+      "detail": "total-events=ok, metric-failures=ok, metric-failing-ips=ok, metric-targeted-users=ok, metric-alerts=ok, activity-by-outcome=ok, outcome-split=ok, events-over-time=ok, top-failing-ips=ok, failures-heatmap=ok, failure-share=ok, top-targeted-users=ok, failure-countries=ok, failures-by-service=ok, metric-alerts-total=ok, metric-alerts-critical=ok, metric-ip-blocks=ok, metric-rules-fired=ok, alerts-over-time=ok, alerts-severity=ok, alerts-top-rules=ok, alerts-top-targets=ok"
     },
     {
-      "name": "Dashboard présent et relié aux 12 visualisations",
+      "name": "3 dashboards thématiques présents et reliés aux 22 visualisations",
       "passed": true,
-      "detail": "HTTP 200 références=12"
+      "detail": "références=22"
     },
     {
-      "name": "Export du dashboard (dépendances comprises)",
+      "name": "Export des dashboards (dépendances comprises)",
       "passed": true,
-      "detail": "HTTP 200 objets=15"
+      "detail": "HTTP 200 objets=27"
     },
     {
       "name": "Ré-import de l’export (aller-retour)",
       "passed": true,
-      "detail": "HTTP 200 importés=15 erreurs=[]"
+      "detail": "HTTP 200 importés=27 erreurs=[]"
     },
     {
       "name": "Kibana autorise l’intégration en iframe",
@@ -50,12 +50,12 @@
     {
       "name": "Des données existent à afficher",
       "passed": true,
-      "detail": "525 documents"
+      "detail": "550 documents"
     },
     {
       "name": "Champs runtime heure/jour calculés par Elasticsearch (carte de chaleur)",
       "passed": true,
-      "detail": "HTTP 200 heures=3 jours=['5 ven', '6 sam']"
+      "detail": "HTTP 200 heures=4 jours=['5 ven', '6 sam']"
     },
     {
       "name": "Connexion à l’application",

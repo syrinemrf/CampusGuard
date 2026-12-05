@@ -1,0 +1,10 @@
+PACKAGE CONTEXTE POUR CODEX — CAMPUSGUARD
+
+1. Clone ton dépôt GitHub ou ouvre le dossier existant `CampusGuard` sur ton PC.
+2. Décompresse cette archive **à la racine** du dépôt, en gardant le dossier `docs/` ; elle ajoute AGENTS.md, CODEX_START_PROMPT.md, docs/CODEX_HANDOFF.md, docs/CODEX_EXECUTION_PLAN.md et docs/reference/. Ne supprime aucun fichier existant.
+3. Ouvre le répertoire CampusGuard dans VS Code + WSL ou Codex Desktop (projet local). Connecte-toi avec ton compte ChatGPT.
+4. Ouvre un nouveau chat Codex **dans ce répertoire** et colle le contenu de CODEX_START_PROMPT.md.
+5. Commits de transmission avant développement : git add AGENTS.md CODEX_START_PROMPT.md docs/CODEX_HANDOFF.md docs/CODEX_EXECUTION_PLAN.md docs/reference/ ; git commit -m "docs: handoff project context to Codex" ; git push origin main (uniquement si ta branche est bien main, sans travail en cours d'autres personnes).
+6. Lorsqu'une tâche est terminée, partage ici le lien GitHub PR + résultats de tests. Le contexte partagé reste versionné dans GitHub ; ce chat et Codex ne partagent pas automatiquement leur historique.
+
+ATTENTION : certains fichiers de référence ont des dates et plans contradictoires ; respecter priorité des sources explicitée dans AGENTS.md.

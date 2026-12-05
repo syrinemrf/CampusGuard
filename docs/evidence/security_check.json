@@ -1,0 +1,91 @@
+{
+  "at": "2026-12-04T22:53:07+00:00",
+  "url": "http://localhost:8000",
+  "results": [
+    {
+      "check": "API inaccessible sans session (401)",
+      "ok": true,
+      "detail": "{\"/api/search\": 401, \"/api/overview\": 401, \"/api/alerts\": 401, \"/api/stream/status\": 401, \"/api/reports/monthly\": 401, \"/api/blocklist\": 401, \"/api/alerts/rules\": 401, \"/api/notifications/demo\": 401}"
+    },
+    {
+      "check": "Pages redirigées vers la connexion",
+      "ok": true,
+      "detail": "{\"/\": 302, \"/alerts\": 302, \"/live\": 302, \"/reports\": 302, \"/sources\": 302}"
+    },
+    {
+      "check": "Injection NoSQL au login refusée",
+      "ok": true,
+      "detail": "HTTP 401"
+    },
+    {
+      "check": "Cookie de session HttpOnly et SameSite",
+      "ok": true,
+      "detail": "HttpOnly; Path=/; SameSite=Lax"
+    },
+    {
+      "check": "Identifiant de session renouvelé à la connexion (fixation)",
+      "ok": true,
+      "detail": "nouvel identifiant"
+    },
+    {
+      "check": "Requête modifiante sans jeton CSRF refusée (403)",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "check": "Auditeur : lecture seule (règles, blocage)",
+      "ok": true,
+      "detail": "403, 403"
+    },
+    {
+      "check": "Analyste : pas de déblocage (administrateur seulement)",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "check": "En-têtes de sécurité (CSP sans script en ligne, anti-iframe, nosniff)",
+      "ok": true,
+      "detail": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self' ws"
+    },
+    {
+      "check": "Query DSL : script interdit",
+      "ok": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "check": "Lucene : joker en tête refusé (coût)",
+      "ok": true,
+      "detail": "HTTP 400"
+    },
+    {
+      "check": "XSS réfléchi : charge échappée",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "check": "Nom de fichier avec ../ neutralisé",
+      "ok": true,
+      "detail": "HTTP 201 passwd.csv"
+    },
+    {
+      "check": "Extension non autorisée refusée",
+      "ok": true,
+      "detail": "HTTP 415"
+    },
+    {
+      "check": "WebSocket : origine étrangère refusée",
+      "ok": true,
+      "detail": "poignée de main refusée (ConnectionRefusedError)"
+    },
+    {
+      "check": "Limitation de débit de l’API (429)",
+      "ok": true,
+      "detail": "429 après 448 requêtes"
+    },
+    {
+      "check": "Force brute au login limitée (429 après 5 échecs)",
+      "ok": true,
+      "detail": "401 401 401 401 429 429 429"
+    }
+  ]
+}

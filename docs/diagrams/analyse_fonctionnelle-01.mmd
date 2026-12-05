@@ -1,0 +1,30 @@
+flowchart LR
+  A([Analyste SOC])
+  D([Administrateur])
+  U([Auditeur])
+  L([Logstash<br/>système d'ingestion])
+  subgraph SYS[Système CampusGuard / Sentinel]
+    UC0((S'authentifier))
+    UC1((Importer un fichier<br/>CSV / JSON / TXT))
+    UC2((Consulter l'aperçu<br/>et la validation))
+    UC3((Suivre le statut<br/>d'ingestion))
+    UC4((Rechercher et filtrer<br/>les logs))
+    UC5((Consulter le détail<br/>d'un événement))
+    UC6((Exporter en CSV))
+    UC7((Consulter les tableaux<br/>de bord et Kibana))
+    UC8((Personnaliser<br/>son tableau de bord))
+    UC9((Appeler l'API REST<br/>Swagger))
+    UC10((Gérer les alertes<br/>et incidents — prévu))
+    UC11((Bloquer une IP<br/>en laboratoire — prévu))
+    UC12((Suivre le flux<br/>en temps réel — prévu))
+    UC13((Indexer les événements))
+  end
+  A --> UC0 & UC1 & UC3 & UC4 & UC5 & UC6 & UC7 & UC8 & UC9 & UC10 & UC11 & UC12
+  D --> UC0 & UC1 & UC4 & UC7 & UC9 & UC10 & UC11
+  U --> UC0 & UC4 & UC5 & UC6 & UC7 & UC8
+  UC1 -. include .-> UC2
+  UC1 -. include .-> UC3
+  UC5 -. extend .-> UC4
+  L --> UC13
+  UC1 -. déclenche .-> UC13
+  UC10 -. extend .-> UC11
