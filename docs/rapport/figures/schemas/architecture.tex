@@ -1,0 +1,57 @@
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage{graphicx}\usepackage{xcolor}\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\definecolor{ink}{HTML}{1B2333}\definecolor{mut}{HTML}{6B7689}\definecolor{line}{HTML}{C9D1DD}
+\definecolor{band}{HTML}{F5F7FA}\definecolor{acc}{HTML}{0A8F88}
+\begin{document}
+% \card{name}{x,y}{logo or empty}{title}{subtitle}
+\newcommand{\card}[5]{%
+ \node[card] (#1) at (#2) {%
+  \begin{tabular}{@{}p{0.7cm}@{\hspace{4pt}}l@{}}%
+   \raisebox{-0.38\height}{\includegraphics[height=0.7cm]{../logos/#3.pdf}} &
+   \begin{tabular}{@{}l@{}}\textbf{\color{ink}#4}\\[-1pt]{\footnotesize\color{mut}#5}\end{tabular}
+  \end{tabular}};}
+\begin{tikzpicture}[font=\sffamily\normalsize,
+  card/.style={draw=line, fill=white, rounded corners=3pt, text width=3.6cm, minimum height=1.15cm, inner sep=5pt, anchor=center, line width=0.6pt},
+  hd/.style={font=\sffamily\bfseries\footnotesize, text=mut},
+  flow/.style={-{Latex[length=2.2mm]}, line width=0.8pt, color=ink!70},
+  aux/.style={-{Latex[length=2mm]}, line width=0.7pt, color=acc, dashed},
+  lbl/.style={font=\sffamily\scriptsize, text=mut, fill=band, inner sep=1.2pt}]
+\def\cw{4.9}
+\foreach \i/\t in {0/SOURCES,1/COLLECTE,2/TRAITEMENT,3/STOCKAGE,4/SERVICES}{
+  \fill[band, rounded corners=4pt] (\i*\cw-2.25,1.15) rectangle (\i*\cw+2.25,-5.75);
+  \node[hd] at (\i*\cw,0.85) {\t};}
+\card{s1}{0,0}{linux}{Journal sshd réel}{Loghub, rejoué}
+\card{s2}{0,-2.3}{files}{Fichiers importés}{CSV · JSON · TXT}
+\card{s3}{0,-4.6}{python}{Simulateur}{connexions à l'appli}
+\card{fb}{\cw,0}{beats}{Filebeat}{lecture continue}
+\card{kf}{\cw,-1.6}{apachekafka}{Kafka}{topic logs.auth}
+\card{up}{\cw,-3.45}{flask}{Import web}{contrôle, aperçu}
+\card{ls}{2*\cw,-1.6}{logstash}{Logstash}{pipeline stream}
+\card{ls2}{2*\cw,-4.6}{logstash}{Logstash}{upload · csv · json}
+\card{es}{3*\cw,0}{elasticsearch}{Elasticsearch}{logs-* · alertes}
+\card{rd}{3*\cw,-2.3}{redis}{Redis}{Pub/Sub · blocages}
+\card{mg}{3*\cw,-4.6}{mongodb}{MongoDB}{règles · alertes}
+\card{kb}{4*\cw,0}{kibana}{Kibana}{4 tableaux de bord}
+\card{web}{4*\cw,-2.3}{flask}{Application web}{API · WebSocket}
+\card{wk}{4*\cw,-4.6}{python}{Worker d'alertes}{règles · séquences}
+\draw[flow] (s1) -- (fb);
+\draw[flow] (fb) -- (kf);
+\draw[flow] (kf) -- (ls);
+\draw[flow] (s2.east) -- ++(0.4,0) |- (up.west);
+\draw[flow] (up.east) -- ++(0.5,0) |- ([yshift=2mm]ls2.west);
+\draw[flow] ([yshift=-2mm]s3.east) -- node[lbl, pos=0.5]{HTTP} ([yshift=-2mm]ls2.west);
+\draw[flow] (ls.east) -- ++(0.5,0) |- (es.west);
+\draw[flow] (ls2.east) -- ++(0.5,0) |- (es.west);
+\draw[aux] ([yshift=-3mm]ls.east) -- ++(0.9,0) |- (rd.west);
+\draw[flow] (es) -- (kb);
+\draw[flow] ([yshift=-1mm]es.east) -- ++(0.45,0) |- ([yshift=2mm]web.west);
+\draw[flow] ([yshift=-1mm]es.east) -- ++(0.45,0) |- ([yshift=2mm]wk.west);
+\draw[aux] ([yshift=-2mm]rd.east) -- ([yshift=-2mm]web.west -| rd.east) -- ([yshift=-2mm]web.west);
+\draw[flow, {Latex[length=2mm]}-{Latex[length=2mm]}] ([yshift=-2.5mm]mg.east) -- ([yshift=-2.5mm]wk.west);
+\draw[flow] (web) -- (wk);
+% legend
+\draw[flow] (0,-6.25) -- ++(0.8,0) node[right, font=\sffamily\scriptsize, text=mut]{flux de données};
+\draw[aux] (4.2,-6.25) -- ++(0.8,0) node[right, font=\sffamily\scriptsize, text=mut]{temps réel (événement déjà indexé, poussé au navigateur)};
+\end{tikzpicture}
+\end{document}

@@ -1,0 +1,34 @@
+\documentclass[border=4pt]{standalone}
+\usepackage[T1]{fontenc}\usepackage{lmodern}\usepackage[french]{babel}\usepackage{xcolor}\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\definecolor{ink}{HTML}{1B2333}\definecolor{mut}{HTML}{6B7689}\definecolor{line}{HTML}{C9D1DD}
+\definecolor{band}{HTML}{F5F7FA}\definecolor{acc}{HTML}{0A8F88}\definecolor{warn}{HTML}{D97706}
+\definecolor{crit}{HTML}{DC2626}\definecolor{ok}{HTML}{16A34A}\definecolor{uv}{HTML}{6D5BD0}
+\begin{document}
+\begin{tikzpicture}[font=\sffamily\small,
+  st/.style={draw=line, fill=white, rounded corners=3pt, minimum width=3.6cm, minimum height=1.25cm, inner sep=4pt, line width=0.6pt},
+  flow/.style={-{Latex[length=2.2mm]}, line width=0.8pt, color=ink!70},
+  lbl/.style={font=\sffamily\scriptsize, text=mut, inner sep=1.5pt, align=center}]
+\newcommand{\state}[5]{\node[st] (#1) at (#2) {\begin{tabular}{@{\hspace{7pt}}p{3.0cm}@{}}\textbf{\color{ink}#3}\\[-2pt]{\scriptsize\color{mut}#4}\end{tabular}};
+  \fill[#5, rounded corners=1.5pt] ($(#1.north west)+(0.07,-0.12)$) rectangle ($(#1.south west)+(0.17,0.12)$);}
+\fill[band, rounded corners=5pt] (-2.6,2.05) rectangle (14.6,-5.65);
+\state{o}{0,0}{Ouverte}{créée par le worker}{warn}
+\state{a}{6,0}{Prise en compte}{un analyste s'en charge}{acc}
+\state{r}{12,0}{Résolue}{note de résolution, MTTR}{ok}
+\state{v}{0,-4.4}{En veille}{de 15 min à 24 h}{uv}
+\state{n2}{6,-2.5}{Escaladée N2}{responsable SOC}{crit}
+\state{n3}{6,-4.4}{Escaladée N3}{RSSI}{crit}
+\draw[flow] (o) -- node[lbl, above]{prise en compte} (a);
+\draw[flow] (a) -- node[lbl, above]{résolution} (r);
+\draw[flow] (o.north) -- ++(0,0.75) -| node[lbl, above, pos=0.25]{résolution directe (faux positif)} (r.north);
+\draw[flow] ([xshift=-7mm]o.south) -- node[lbl, left]{mise en veille} ([xshift=-7mm]v.north);
+\draw[flow] ([xshift=7mm]v.north) -- node[lbl, right]{réveil automatique} ([xshift=7mm]o.south);
+\draw[flow] ([yshift=-3mm]o.east) -- ++(1.1,0) |- (n2.west);
+\node[lbl, anchor=west, align=left] at (3.0,-1.25) {15 min sans\\prise en compte};
+\draw[flow] (n2) -- node[lbl, right]{+1 h} (n3);
+\draw[flow] (n2.east) -- ++(1.0,0) |- ([yshift=-3mm]a.east);
+\draw[flow] (n3.east) -- ++(1.0,0) |- ([yshift=-3mm]a.east);
+\node[lbl, anchor=west, align=left] at (9.05,-3.45) {prise en compte\\à tout niveau};
+\node[lbl, anchor=west, align=left] at (9.05,-1.3) {chaque escalade : gravité +1,\\e-mail au niveau concerné};
+\end{tikzpicture}
+\end{document}

@@ -30,7 +30,9 @@
 \renewcommand{\arraystretch}{1.2}
 \pagestyle{plain}
 \newcommand{\code}[1]{\texttt{\small #1}}
-
+\definecolor{ink}{HTML}{1B2333}\definecolor{mut}{HTML}{6B7689}\definecolor{line}{HTML}{C9D1DD}
+\definecolor{band}{HTML}{F5F7FA}\definecolor{acc}{HTML}{0A8F88}\definecolor{warn}{HTML}{D97706}
+\definecolor{crit}{HTML}{DC2626}\definecolor{ok}{HTML}{16A34A}\definecolor{uv}{HTML}{6D5BD0}
 \begin{document}
 
 % ------------------------------------------------------------------ page de garde
@@ -165,28 +167,28 @@ sont conservés, car ce ne sont pas des personnes.
 \section{Choix technologiques}
 Le tableau~\ref{tab:choix} résume les briques retenues et la raison de chaque choix.
 
-\begin{table}[htbp]
+\begin{table}[h!]
 \centering\small
-\caption{Briques techniques et justification}\label{tab:choix}
-\begin{tabularx}{\textwidth}{@{}p{3.1cm}X@{}}
+\caption{Briques techniques et justification (logos : Simple Icons \cite{simpleicons})}\label{tab:choix}
+\begin{tabularx}{\textwidth}{@{}c >{\raggedright\arraybackslash}p{2.9cm}X@{}}
 \toprule
-\textbf{Brique} & \textbf{Rôle et raison du choix} \\
+ & \textbf{Brique} & \textbf{Rôle et raison du choix} \\
 \midrule
-Elasticsearch 8.19 & Indexation et recherche plein texte, agrégations rapides (comptes par IP, par heure, par
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/elasticsearch.pdf}} & Elasticsearch 8.19 \cite{elastic} & Indexation et recherche plein texte, agrégations rapides (comptes par IP, par heure, par
 pays). Mapping strict proche d'ECS : un champ inattendu ne casse pas l'index. \\
-Logstash & Normalisation et contrôle de chaque source avant indexation, géolocalisation, rejet tracé des lignes
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/logstash.pdf}} & Logstash \cite{elastic} & Normalisation et contrôle de chaque source avant indexation, géolocalisation, rejet tracé des lignes
 invalides. Quatre pipelines indépendants : une source défaillante n'arrête pas les autres. \\
-Kibana & Analyse exploratoire, filtres croisés et carte. Les tableaux de bord sont générés par code et exportés,
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/kibana.pdf}} & Kibana \cite{elastic} & Analyse exploratoire, filtres croisés et carte. Les tableaux de bord sont générés par code et exportés,
 donc réimportables sur une autre machine. \\
-MongoDB 7 & Données de l'application dont la structure varie : comptes, règles, alertes avec leur historique et
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/mongodb.pdf}} & MongoDB 7 \cite{mongodb} & Données de l'application dont la structure varie : comptes, règles, alertes avec leur historique et
 leurs commentaires, journal d'audit, préférences. Un document par alerte évite les jointures. \\
-Redis 7 & Sessions, cache des tableaux de bord, limitation de débit, liste des IP bloquées avec durée de vie, et
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/redis.pdf}} & Redis 7 \cite{redis} & Sessions, cache des tableaux de bord, limitation de débit, liste des IP bloquées avec durée de vie, et
 canal Pub/Sub du temps réel. Une seule brique légère pour tout ce qui est éphémère. \\
-Flask 3 & Interface web, API REST documentée et WebSocket. Léger, explicite, adapté à un service de cette taille. \\
-Kafka 3.9 + Filebeat & Collecte continue d'un journal comme sur un vrai serveur ; Kafka sert de tampon : si
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/flask.pdf}} & Flask 3 \cite{flask} & Interface web, API REST documentée et WebSocket. Léger, explicite, adapté à un service de cette taille. \\
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/apachekafka.pdf}} & Kafka 3.9 + Filebeat \cite{kafka,elastic} & Collecte continue d'un journal comme sur un vrai serveur ; Kafka sert de tampon : si
 Logstash s'arrête, les lignes attendent et rien n'est perdu. Lancés dans un profil Docker séparé, pour ne consommer
 leur mémoire que lorsqu'on en a besoin. \\
-Docker Compose & Toute la plateforme démarre par une commande, sur une seule machine Windows, avec des limites de
+\raisebox{-0.25\height}{\includegraphics[height=0.55cm]{figures/logos/docker.pdf}} & Docker Compose \cite{docker} & Toute la plateforme démarre par une commande, sur une seule machine Windows, avec des limites de
 mémoire par service. \\
 \bottomrule
 \end{tabularx}
@@ -214,49 +216,7 @@ d'être indexées ; l'application ne lit jamais les fichiers bruts.
 
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[font=\sffamily\footnotesize, x=1cm, y=1cm,
-  box/.style={draw=cyan, fill=cyan!7, rounded corners=2pt, align=center, minimum width=3.3cm, minimum height=0.95cm, text=ink},
-  db/.style={draw=uv, fill=uv!7, rounded corners=2pt, align=center, minimum width=3.3cm, minimum height=0.95cm, text=ink},
-  lane/.style={fill=soft, rounded corners=3pt},
-  lab/.style={font=\sffamily\bfseries\scriptsize, text=mut, anchor=west, align=left},
-  arr/.style={-{Stealth[length=2mm]}, mut, thick},
-  al/.style={font=\sffamily\scriptsize, text=mut}]
-  \foreach \y/\t in {0/Sources, -1.9/Collecte, -3.8/Traitement\\(Logstash), -5.7/Stockage, -7.6/Services, -9.5/Restitution}{
-    \fill[lane] (-0.3,\y+0.8) rectangle (15.3,\y-0.8);
-    \node[lab] at (-0.2,\y) {\t};}
-  \node[box] (s1) at (3.9,0) {Journal sshd réel\\(Loghub, rejoué)};
-  \node[box] (s2) at (8.3,0) {Fichiers importés\\CSV · JSON · TXT};
-  \node[box] (s3) at (12.9,0) {Simulateur, connexions\\à l'application};
-  \node[box] (fb) at (3.9,-1.9) {Filebeat\\lecture continue};
-  \node[db]  (kf) at (8.3,-1.9) {Kafka\\topic \texttt{logs.auth}};
-  \node[box] (p1) at (3.9,-3.8) {Pipeline \emph{stream}\\grok · classement sshd};
-  \node[box] (p2) at (10.6,-3.8) {Pipelines \emph{upload, csv, json}\\validation · GeoIP · rejets};
-  \node[db]  (es) at (3.9,-5.7) {Elasticsearch\\\texttt{logs-*} · alertes};
-  \node[db]  (rd) at (8.3,-5.7) {Redis\\Pub/Sub · blocages};
-  \node[db]  (mg) at (12.9,-5.7) {MongoDB\\règles · alertes · audit};
-  \node[box] (web) at (6.1,-7.6) {Application Flask\\web · API · WebSocket};
-  \node[box] (wk) at (11.6,-7.6) {Worker d'alertes\\règles · séquences};
-  \node[box] (kb) at (3.9,-9.5) {Kibana\\4 tableaux de bord};
-  \node[box] (u)  at (8.3,-9.5) {Analyste SOC\\navigateur};
-  \node[box] (nt) at (12.9,-9.5) {E-mail · webhook};
-  \draw[arr] (s1) -- (fb);
-  \draw[arr] (fb) -- (kf);
-  \draw[arr] (kf.south) -- (p1.north east);
-  \draw[arr, dashed] (s1.west) -- ++(-0.45,0) |- node[pos=0.25, right, al]{TCP} (p1.west);
-  \draw[arr] (s2.south) .. controls (8.3,-1) and (11.8,-1.2) .. (p2.north);
-  \draw[arr] (s3.south) -- (p2.north east);
-  \draw[arr] (p1) -- (es);
-  \draw[arr] (p2.south) -- (es.north east);
-  \draw[arr] (p1.south east) -- node[pos=0.55, above, sloped, al]{après indexation} (rd.north);
-  \draw[arr] (es.south) -- (web.north west);
-  \draw[arr] (es.south east) -- (wk.north west);
-  \draw[arr] (rd.south) -- (web.north east);
-  \draw[arr] (wk.north) -- (mg.south);
-  \draw[arr] (web.south) -- (u.north);
-  \draw[arr] (wk.south) -- (nt.north);
-  \draw[arr] (es.south west) .. controls (2.5,-7.6) .. (kb.north);
-  \draw[arr] (kb) -- (u);
-\end{tikzpicture}
+\resizebox{\textwidth}{!}{\includegraphics[width=\textwidth]{figures/schemas/architecture.pdf}}
 \caption{Architecture de CampusGuard Sentinel}\label{fig:archi}
 \end{figure}
 
@@ -469,22 +429,7 @@ bloquer les autres. Deux mécanismes évitent de noyer l'analyste :
 \section{Cycle de vie d'une alerte}
 \begin{figure}[htbp]
 \centering
-\begin{tikzpicture}[font=\sffamily\small,
-  st/.style={draw=cyan, fill=cyan!8, rounded corners=8pt, minimum width=2.9cm, minimum height=0.9cm, align=center, text=ink},
-  arr/.style={-{Stealth[length=2mm]}, mut, thick}, l/.style={font=\sffamily\scriptsize, text=mut, align=center}]
-  \node[st] (o) at (0,0) {Ouverte};
-  \node[st] (a) at (5.5,0) {Prise en compte};
-  \node[st] (r) at (11,0) {Résolue};
-  \node[st, draw=uv, fill=uv!8] (s) at (0,-3) {En veille};
-  \node[st, draw=crit, fill=crit!7] (e) at (7.2,-3.2) {Escaladée\\N2 puis N3};
-  \draw[arr] (o) -- node[above, l]{un analyste la prend} (a);
-  \draw[arr] (a) -- node[above, l]{note de résolution} (r);
-  \draw[arr] (o.north) to[bend left=18] node[above, l]{résolution directe} (r.north);
-  \draw[arr] ([xshift=-4mm]o.south) -- node[left, l]{mise en veille\\15 min à 24 h} ([xshift=-4mm]s.north);
-  \draw[arr] ([xshift=4mm]s.north) -- node[right, l, pos=0.3]{réveil auto} ([xshift=4mm]o.south);
-  \draw[arr] (o.south east) -- node[pos=0.5, above, sloped, l]{sans prise en compte} node[pos=0.5, below, sloped, l]{N2 à 15 min, N3 à 1 h} (e.north west);
-  \draw[arr] (e.north) -- node[right, l]{un analyste la prend} ([xshift=6mm]a.south);
-\end{tikzpicture}
+\includegraphics[width=0.95\textwidth]{figures/schemas/cycle_alerte.pdf}
 \caption{Cycle de vie d'une alerte}\label{fig:cycle}
 \end{figure}
 
@@ -768,6 +713,10 @@ Pre-Trained Transformers}. NeurIPS, 2020.
 \bibitem{attack} MITRE. \emph{ATT\&CK T1110 -- Brute Force}. \url{https://attack.mitre.org/techniques/T1110/}
 \bibitem{elastic} Elastic. \emph{Elasticsearch, Logstash et Kibana : documentation 8.x}. \url{https://www.elastic.co/guide/}
 \bibitem{kafka} Apache Software Foundation. \emph{Apache Kafka Documentation}. \url{https://kafka.apache.org/documentation/}
+\bibitem{mongodb} MongoDB Inc. \emph{MongoDB Manual, version 7.0}. \url{https://www.mongodb.com/docs/manual/}
+\bibitem{redis} Redis Ltd. \emph{Redis Documentation}. \url{https://redis.io/docs/}
+\bibitem{docker} Docker Inc. \emph{Docker Compose Documentation}. \url{https://docs.docker.com/compose/}
+\bibitem{simpleicons} Simple Icons. \emph{Logos de marques au format SVG}, licence CC0. \url{https://simpleicons.org/} -- les logos restent la propriété de leurs détenteurs.
 \bibitem{flask} Pallets. \emph{Flask Documentation}. \url{https://flask.palletsprojects.com/}
 \end{thebibliography}
 
